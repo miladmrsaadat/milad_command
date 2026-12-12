@@ -1,29 +1,17 @@
-# Portal integration handoff · proposal v1
+# Connector v1
 
-The portal owns records, project IDs, stage, approvals, events, provenance and progress. Source review of app.js, agents.js, data.js, offline.js and serve-portal.ps1 found hash navigation and local persistence. Verified route patterns include #/, #/music, #/agents, #/agent/{id} and #/dashboard. The audio portal's portalMilad.ts imports backups and maps IDs. Its server README describes FastAPI voice and public-link resolution, which do not establish an authenticated account archive or widget bridge. No storage scraping, resolver calls or changes to shared routes. Integrate music, then film, then widget compatibility.
+The verified main portal is a browser application. GitHub hosts its source, not a live authenticated business API. The Python adapter serves the pinned multi-file portal on 127.0.0.1:8765 and the widget on 127.0.0.1:4173. It checks four key hashes, adds a connector script and a small inbox method to the HTTP responses, and leaves disk sources untouched. The portal side reads the running project model, Agents.data(), Agents.AG and Extras.data(). No finance payload, cookies, credentials, direct browser database inspection or third-party service is needed.
 
-## Proposed contract for the integrator
+1. Back up your existing portal. Close other copies before pairing. If your historical origin differs from http://127.0.0.1:8765, it has different storage. Use the portal's normal verified backup process, never overwrite a production profile for testing.
+2. Start the launcher. Keep the browser portal tab and terminal open. If an old portal worker serves a cached shell without the connect button, reload with the cache bypassed. Do not clear site data.
+3. On the portal tab choose «اتصال میلاد کامند» and enter the random terminal code. Enter the same code in the widget Outbox, Dashboard or Main Portal. Keep it private. Use a single connected portal tab. Disconnect on the portal, then stop the launcher to invalidate the process key.
+4. Save locally, inspect the outbox, then deliberately send one draft to the inbox. The portal owner can route it to a project, day or agent in the original UI. This does not auto-create a project, commit a deadline, send a message or approve work.
 
-Keep transport disabled until the owner supplies a versioned authenticated origin, route registry, scopes and test authorization. Require loopback pairing or trusted HTTPS, short-lived scoped tokens protected by Windows Credential Manager or DPAPI, no credentials in URLs and no body/token logs. Only open registered destinations. Do not transmit queued preview drafts automatically.
+The key is a process-scoped random bearer secret. No request URLs contain it. Do not expose ports or tunnel them over a network. HTTP POST operations accept only the fixed client origins and loopback host. The portal long-running poll is initiated by the local user and returns ticketed responses through memory. No remote deployment, persistent relay queue or auto retry. Browser storage remains authoritative. Local malware and other processes under the same user are outside this trust boundary.
 
-- GET /v1/{agents,projects,tasks,ideas,music,approvals,events,usage} with cursor and revision. Return source, observation time, stable IDs, page cursor and revision. Retain agent and project IDs as opaque strings. Include event IDs, approval version and asset manifests. Never infer progress. Music at green 75% requires canonical confirmation and verified official final audio, artwork, approved lyrics, exact settings and checksum manifest.
-- POST /v1/capture only after explicit approval. Use operationId UUID as idempotency key with immutable kind, title, body, priority, agentId, projectId, destination, dueAt and attachments. Map display labels to approved destination IDs and normalized enums only after schema agreement. Blank optional fields become null. Date-only deadlines require an agreed timezone. Preview supports no attachments.
-- Atomically append a capture event and store its operation ID and payload digest with the resulting server ID and revision. Same input returns the same receipt. Changed input under that ID returns 409. Stop on 401/403 or conflict. Allow user reconciliation without overwrites. For transient failures use bounded exponential backoff with jitter and Retry-After. Persist receipt before marking synced. No network worker yet. The receipt helper is unit-tested separately. The current outbox stays pending.
-- Before enabling, verify one owner-authorized test task, replay, restart, permission revocation and conflict resolution against a staging bridge. No live test task was sent.
+- POST /v1/snapshot returns a versioned, timestamped summary of non-sample projects, agent items, inbox and internal agent IDs. Approvals come from agent items. Music projects are not Suno account tracks. Refresh manually. Snapshot data is transient.
+- POST /v1/capture carries the original operationId, title, body, destination, kind, priority, optional stable agent/project IDs, dueAt and an empty attachments array. The existing inbox accepts 1,000 characters including metadata. Longer submissions, unknown IDs, stale inbox state or mismatched replays fail closed with 409. Reload and pair again after concurrent edits. Create a corrected local draft if necessary.
+- The portal stores the inbox item and a SHA-256 receipt index in the same Extras save. Receipts acknowledge insertion only. The same payload and UUID returns the existing receipt after restart. A changed payload cannot reuse that UUID. On timeout, retry the same draft after restoring connectivity. Earlier backups may not contain the receipt index. The app preserves a local receipt in preferences and never flushes drafts automatically.
+- POST /v1/poll is portal-only. Authorization failures return 401, a forbidden origin 403 and an unavailable tab 503. Stop the Python process after use. This is a local integration, not an always-on API.
 
-## Adapter capability matrix
-
-| Provider | Current local capability | Required verified source before showing metrics |
-|---|---|---|
-| ChatGPT, Codex | Web shortcuts | Separate subscription windows and resets |
-| Work, Muse | Disabled pending exact identity | Product and supported source |
-| OpenAI API | Disabled | Organization token and spend reports |
-| Gemini, Antigravity | Web shortcuts | Product-specific quotas |
-| Gemini API | Disabled | Requests, tokens and rate limits |
-| Claude, Claude Code | Web shortcuts | Subscription or supported CLI telemetry |
-| Anthropic API | Disabled | Organization usage and cost |
-| Grok, Manus, Lovable, Perplexity, DeepSeek | Web shortcuts | Each plan's native units |
-| Suno | Official web link only | Authorized archive pagination, expiring media permissions, separate creation and download balances |
-| Custom providers | Disabled | Allowlisted destinations and adapter review |
-
-No official account capability was verified at build time. No provider API requests, account access, estimates, manual usage entries, historical snapshots or polling. Do not interpret unavailable values as zero. No arbitrary feed parser or network proxy is enabled.
+Optional Android developer connection on a trusted USB-linked device with Android platform tools and authorized ADB uses `adb reverse tcp:8765 tcp:8765`. Open the desktop portal and pair the app using the same session code. End with `adb reverse --remove tcp:8765` and disable USB debugging. This path has not been tested on hardware. The Android app's web content is offline. Only the dedicated native adapter can post to the loopback connector. iOS has no cross-device connector yet.

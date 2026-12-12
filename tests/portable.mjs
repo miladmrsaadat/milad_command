@@ -13,6 +13,7 @@ function data(file) {
 }
 const logo = "./logo-milad-v2-256.png";
 const html = read("index.html")
+  .replace('<link rel="manifest" href="./manifest.webmanifest">', "")
   .replace(logo, data(logo))
   .replace(
     /<script [^>]+src="([^"]+)"><\/script>/,

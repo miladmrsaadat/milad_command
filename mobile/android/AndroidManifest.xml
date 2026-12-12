@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.miladsaadat.command" android:versionCode="2" android:versionName="0.2.0">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<application android:networkSecurityConfig="@xml/network" android:allowBackup="false" android:icon="@drawable/milad" android:label="Milad Command" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+<activity android:name=".Main" android:launchMode="singleTask" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity>
+<receiver android:name=".Widget" android:exported="false">
+<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+</receiver>
+<service android:name=".Bubble" android:exported="false" android:foregroundServiceType="specialUse">
+<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Visible, user-enabled floating shortcut to Milad Command. Tap close to stop."/>
+</service>
+</application></manifest>

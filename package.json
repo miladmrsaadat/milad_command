@@ -1,11 +1,11 @@
 {
   "name": "milad-command",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build --base=./",
+    "build": "tsc --noEmit && vite build --base=./ && node build-web.mjs",
     "tauri": "tauri",
     "test": "node --test tests/*.test.ts",
     "preview": "vite preview"

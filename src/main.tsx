@@ -1,3 +1,4 @@
+import { exchange, type Snapshot } from "./bridge";
 import {
   useEffect,
   useRef,
@@ -178,14 +179,8 @@ const icon = (name: string) =>
   )[name] ||
   ChartNoAxesColumn;
 const url = (name: string) => links[name as keyof typeof links];
-const portraits = import.meta.glob<string>("./portraits/*.webp", {
-  query: "?inline",
-  import: "default",
-  eager: true,
-});
-const portrait = (id: string) => (
-  <img src={portraits["./portraits/" + id + ".webp"]} alt="" />
-);
+import Shelf from "./Shelf";
+import { Avatar, Stage } from "./Media";
 function Mark({ name }: { name: string }) {
   if (["ChatGPT", "Gemini", "Claude", "Grok", "Manus"].includes(name))
     return (
@@ -306,20 +301,46 @@ function App() {
     [msg, notify] = useState(""),
     [selected, select] = useState(""),
     [busy, lock] = useState(false);
-  const [folders, setFolders] = useState<[number, string][]>([]);
-  const refreshFolders = () =>
-    invoke<[number, string][]>("folders")
-      .then(setFolders)
-      .catch(() => notify("Launch failed"));
-  useEffect(() => {
-    if (desktop && panel === "Folders") refreshFolders();
-  }, [panel]);
+  const portrait = (id: string) => <Avatar id={id} quiet={p.quiet} />;
   const [status, setStatus] = useState("");
   const writes = useRef(Promise.resolve());
   const searchBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (panel === "Search" && expanded) searchBox.current?.focus();
   }, [panel, expanded]);
+  const [snapshot, snapshotSet] = useState<Snapshot>(),
+    [syncing, syncSet] = useState(false),
+    [problem, problemSet] = useState("");
+  const session = useRef("");
+  const pending = queue.filter((x) => !p.receipts[x.operationId]);
+  const local = (en: string, fa: string) => (p.fa ? fa : en);
+  async function sync(item?: Draft) {
+    if (syncing) return;
+    syncSet(true);
+    problemSet("");
+    try {
+      if (item) {
+        const receipt = await exchange(session.current, item);
+        settings({ receipts: { ...p.receipts, [item.operationId]: receipt } });
+      }
+      snapshotSet(await exchange(session.current));
+    } catch (err) {
+      snapshotSet(undefined);
+      problemSet(
+        err instanceof Error && err.message === "409"
+          ? local(
+              "Conflict or invalid data. Check the portal, project ID and 1,000-character inbox limit.",
+              "تعارض یا داده نامعتبر. پورتال، شناسه پروژه و سقف هزار نویسه صندوق را بررسی کنید.",
+            )
+          : local(
+              "Check the session code and open portal.",
+              "کد نشست و باز بودن پورتال را بررسی کنید.",
+            ),
+      );
+    } finally {
+      syncSet(false);
+    }
+  }
   const saving = useRef(false),
     drag = useRef("");
   const t = (key: string) => (p.fa ? words[key] || key : key);
@@ -565,6 +586,13 @@ function App() {
           if (d.title.trim()) preview(true);
         }}
       >
+        <datalist id="projects">
+          {snapshot?.projects.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </datalist>
         <div className="tabs">
           {kinds.map((k, i) => {
             const I = [Lightbulb, ListChecks, StickyNote][i];
@@ -626,6 +654,7 @@ function App() {
           {field(
             "Project ID",
             <input
+              list="projects"
               placeholder="—"
               maxLength={128}
               value={d.projectId}
@@ -652,6 +681,59 @@ function App() {
           </button>
         </footer>
       </form>
+    );
+  }
+  function connect() {
+    return (
+      <>
+        <small>
+          {snapshot
+            ? local("Last read", "آخرین دریافت") +
+              " · " +
+              new Date(snapshot.at).toLocaleTimeString()
+            : t("Bridge unavailable")}
+        </small>
+        {problem && <p role="alert">{problem}</p>}
+        {!snapshot ? (
+          <form
+            className="pair"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              session.current = String(
+                new FormData(ev.currentTarget).get("code") || "",
+              );
+              ev.currentTarget.reset();
+              sync();
+            }}
+          >
+            <input
+              autoComplete="off"
+              type="password"
+              placeholder={local("Session code", "کد نشست")}
+              name="code"
+              required
+            />
+            <button className="primary" disabled={syncing}>
+              {local("Connect", "اتصال")}
+            </button>
+          </form>
+        ) : (
+          <div className="pair">
+            <button disabled={syncing} onClick={() => sync()}>
+              {local("Refresh", "به‌روزرسانی")}
+            </button>
+            <button
+              disabled={syncing}
+              onClick={() => {
+                session.current = "";
+                snapshotSet(undefined);
+              }}
+            >
+              {local("Disconnect", "قطع اتصال")}
+            </button>
+          </div>
+        )}
+      </>
     );
   }
   function contents(panel: string) {
@@ -749,9 +831,10 @@ function App() {
       case "Outbox":
         return (
           <div className="stack">
+            {connect()}
+            {open(local("Portal inbox", "صندوق پورتال"), base + "inbox")}
             <small>
-              <CloudOff />
-              {t("Bridge unavailable")} · {t("Pending")} {queue.length}
+              {t("Pending")} {pending.length}
             </small>
             {!queue.length && <p>{t("No pending drafts")}</p>}
             {queue.map((x) => (
@@ -765,6 +848,23 @@ function App() {
                   {t(x.destination)} · {who(x.agentId)}
                 </small>
                 {x.projectId} {x.dueAt}
+                {p.receipts[x.operationId] ? (
+                  <small>
+                    <Check />
+                    {local("Delivered to inbox", "تحویل به صندوق")} ·{" "}
+                    {p.receipts[x.operationId].revision.slice(0, 8)}
+                  </small>
+                ) : (
+                  snapshot && (
+                    <button
+                      className="primary"
+                      disabled={syncing}
+                      onClick={() => sync(x)}
+                    >
+                      {local("Send to portal inbox", "ارسال به صندوق پورتال")}
+                    </button>
+                  )
+                )}
               </article>
             ))}
             <button className="primary" onClick={() => show("Quick capture")}>
@@ -776,15 +876,49 @@ function App() {
       case "Dashboard":
         return (
           <>
-            <p>
-              {t("Last sync")} · {t("Never")}
-            </p>
-            {["Tasks", "Ideas", "Songs", "Approvals"].map((k) => (
-              <article key={k}>
-                {t(k)}
-                <small>{t("No verified data")}</small>
-              </article>
-            ))}
+            {connect()}
+            {snapshot ? (
+              <>
+                <small>
+                  {snapshot.agents.length} {t("Agents")} ·{" "}
+                  {snapshot.projects.length} {local("Projects", "پروژه‌ها")}
+                </small>
+                {(
+                  [
+                    [t("Tasks"), snapshot.tasks],
+                    [
+                      t("Ideas"),
+                      snapshot.inbox.filter((x) => x.kind === "idea"),
+                    ],
+                    [
+                      t("Music projects"),
+                      snapshot.projects.filter((x) => x.cat === "music"),
+                    ],
+                    [
+                      t("Approvals"),
+                      snapshot.tasks.filter((x) => x.approval && !x.approved),
+                    ],
+                    [local("Projects", "پروژه‌ها"), snapshot.projects],
+                  ] as const
+                ).map(([name, items]) => (
+                  <details key={name}>
+                    <summary>
+                      {name} · {items.length}
+                    </summary>
+                    {items.slice(0, 10).map((row) => (
+                      <article key={row.id}>
+                        <bdi>{row.title}</bdi>
+                        <small>
+                          {row.agent && who(row.agent)} {row.status || row.id}
+                        </small>
+                      </article>
+                    ))}
+                  </details>
+                ))}
+              </>
+            ) : (
+              <p>{t("No verified data")}</p>
+            )}
             {open("Open dashboard", base + "dashboard")}
           </>
         );
@@ -800,35 +934,7 @@ function App() {
           </>
         );
       case "Folders":
-        return desktop ? (
-          <>
-            <button
-              className="primary"
-              onClick={() =>
-                invoke("choose_folder")
-                  .then(refreshFolders)
-                  .catch(() => notify("Launch failed"))
-              }
-            >
-              <Plus />
-              {t("Add folder")}
-            </button>
-            {folders.map(([id, path]) => (
-              <button
-                className="item"
-                key={id}
-                onClick={() =>
-                  invoke("reveal", { id }).catch(() => notify("Launch failed"))
-                }
-              >
-                <FolderOpen />
-                <bdi>{path}</bdi>
-              </button>
-            ))}
-          </>
-        ) : (
-          <p>{t("Windows app required")}</p>
-        );
+        return <Shelf fa={p.fa} />;
       case "Windows tools":
         return (
           <>
@@ -836,9 +942,15 @@ function App() {
             {tools.map((k) => open(k, k))}
           </>
         );
+      case "v6":
+        return <Stage quiet={p.quiet} />;
       case "Agents":
         return (
           <>
+            <button className="item" onClick={() => show("v6")}>
+              {p.fa ? "سارا و تخصص‌ها · نسخه ۶" : "Sara & specialties · v6"}
+              <ChevronRight />
+            </button>
             {agents
               .filter((a) => !selected || selected === a.id)
               .map((a) => (
@@ -948,7 +1060,10 @@ function App() {
           return (
             <>
               {panel === "Main Portal" ? (
-                open("Open portal", base)
+                <>
+                  {open("Open portal", base)}
+                  {connect()}
+                </>
               ) : (
                 <>
                   <p>{t("Studio route unavailable")}</p>
@@ -1066,11 +1181,11 @@ function App() {
         <footer>
           <small>
             <CloudOff />
-            {t("Offline")}
+            {snapshot ? local("Portal snapshot", "آخرین دریافت") : t("Offline")}
           </small>
           <button onClick={() => toggle("Outbox")}>
             <Inbox />
-            {queue.length} {t("Pending")}
+            {pending.length} {t("Pending")}
           </button>
           <button className="primary" onClick={() => toggle("Quick capture")}>
             <Plus />
@@ -1092,3 +1207,11 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+if (
+  import.meta.env.PROD &&
+  !desktop &&
+  location.pathname.endsWith("/") &&
+  document.querySelector("link[rel=manifest]") &&
+  "serviceWorker" in navigator
+)
+  navigator.serviceWorker.register("./sw.js").catch(() => {});

@@ -25,7 +25,7 @@ fn launch(app: AppHandle, url: String) -> Result<(), ()> {
         serde_json::from_str(include_str!("../../src/agents.json")).map_err(|_| ())?;
     let base = "http://127.0.0.1:8765/#/";
     if sites.as_object().unwrap().values().any(|u| u == &url)
-        || ["", "music", "agents", "dashboard"]
+        || ["", "music", "agents", "dashboard", "inbox"]
             .iter()
             .any(|s| url == format!("{base}{s}"))
         || agents
@@ -49,8 +49,11 @@ fn launch(app: AppHandle, url: String) -> Result<(), ()> {
         .map_err(|_| ())?;
     Ok(())
 }
+mod dock;
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .setup(dock::setup)
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             load,
@@ -59,6 +62,7 @@ fn main() {
             fit,
             folders,
             choose_folder,
+            update_entry,
             reveal
         ])
         .run(tauri::generate_context!())
@@ -95,27 +99,36 @@ fn fit(window: tauri::WebviewWindow, expanded: bool, paired: bool) -> Result<(),
 fn folders_db(app: &AppHandle) -> Result<Connection, ()> {
     let db = database(app)?;
     db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL); CREATE TABLE IF NOT EXISTS covers(id INTEGER PRIMARY KEY,image TEXT NOT NULL)",
     )
     .map_err(|_| ())?;
     Ok(db)
 }
 #[tauri::command]
-fn folders(app: AppHandle) -> Result<Vec<(i64, String)>, ()> {
+fn folders(app: AppHandle) -> Result<Vec<(i64, String, String, bool)>, ()> {
     let db = folders_db(&app)?;
     let mut stmt = db
-        .prepare("SELECT id,path FROM folders ORDER BY id")
+        .prepare("SELECT folders.id,path,coalesce(image,'') FROM folders LEFT JOIN covers USING(id) ORDER BY folders.id")
         .map_err(|_| ())?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([], |r| {
+            let p: String = r.get(1)?;
+            let file = std::path::Path::new(&p).is_file();
+            Ok((r.get(0)?, p, r.get(2)?, file))
+        })
         .map_err(|_| ())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|_| ())
 }
 #[tauri::command]
-async fn choose_folder(app: AppHandle) -> Result<(), ()> {
-    if let Some(selected) = rfd::AsyncFileDialog::new().pick_folder().await {
+async fn choose_folder(app: AppHandle, file: bool) -> Result<(), ()> {
+    let dialog = rfd::AsyncFileDialog::new();
+    if let Some(selected) = if file {
+        dialog.pick_file().await
+    } else {
+        dialog.pick_folder().await
+    } {
         let path = selected.path();
-        if !path.is_dir()
+        if !(if file { path.is_file() } else { path.is_dir() })
             || !matches!(path.components().next(),Some(std::path::Component::Prefix(prefix)) if matches!(prefix.kind(),std::path::Prefix::Disk(_)))
         {
             return Err(());
@@ -134,13 +147,42 @@ fn reveal(app: AppHandle, id: i64) -> Result<(), ()> {
     let path: String = folders_db(&app)?
         .query_row("SELECT path FROM folders WHERE id=?1", [id], |r| r.get(0))
         .map_err(|_| ())?;
-    if !std::path::Path::new(&path).is_dir() {
+    if !std::path::Path::new(&path).exists() {
         return Err(());
     }
     let root = std::env::var_os("SystemRoot").ok_or(())?;
     std::process::Command::new(std::path::PathBuf::from(root).join("explorer.exe"))
-        .arg(path)
+        .arg(if std::path::Path::new(&path).is_file() {
+            format!("/select,{path}")
+        } else {
+            path
+        })
         .spawn()
         .map_err(|_| ())?;
     Ok(())
+}
+#[tauri::command]
+fn update_entry(app: AppHandle, id: i64, image: String, remove: bool) -> Result<(), ()> {
+    let mut db = folders_db(&app)?;
+    let tx = db.transaction().map_err(|_| ())?;
+    if remove {
+        tx.execute("DELETE FROM covers WHERE id=?1", [id])
+            .map_err(|_| ())?;
+        tx.execute("DELETE FROM folders WHERE id=?1", [id])
+            .map_err(|_| ())?;
+    } else {
+        if image.len() > 12_000_000
+            || !["jpeg", "gif", "png", "webp", "avif"]
+                .iter()
+                .any(|mime| image.starts_with(&format!("data:image/{mime};base64,")))
+        {
+            return Err(());
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO covers SELECT id,?2 FROM folders WHERE id=?1",
+            rusqlite::params![id, image],
+        )
+        .map_err(|_| ())?;
+    }
+    tx.commit().map_err(|_| ())
 }

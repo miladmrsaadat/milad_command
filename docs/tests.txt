@@ -1,0 +1,75 @@
+v24.22.3
+Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+
+> milad-command@0.2.0 test
+> node --test tests/*.test.ts
+
+✔ distinct operation IDs and required fields (5.821342ms)
+✔ receipt needs matching operation and revision (0.230984ms)
+✔ launcher requires exact URL match (0.096788ms)
+✔ reorder cannot inject new sites (0.70402ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 139.870083
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running unittests suite.rs (tests/native/target/debug/build/command-storage-tests/06c97acd4c12f964/out/command_storage_tests-06c97acd4c12f964)
+
+running 2 tests
+test bounds::restores_within_work_area ... ok
+test store::durable_outbox ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests command_storage_tests
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+PASS single-file HTML images, local draft reload and no network
+PASS rapid toggles, Escape, dock, studio task routing
+PASS offline double-submit and persistence after reload
+PASS search, reduced motion, RTL settings persistence, calendar
+PASS mobile viewport and corrupted storage fails closed
+PASS no page exceptions or external requests
+PASS denied IndexedDB access fails closed
+PASS mock file and folder handles, actual image inputs, aspect ratio, masks, persistence, SVG rejection, shortcut removal
+PASS pairing, authenticated snapshot and widget to real portal inbox in disposable profile
+PASS auth denial, durable replay, changed content 409 and ten roster IDs
+PASS offline PWA restart and RTL
+   Compiling milad-command v0.2.0 (/workspace/Milad-Command/src-tauri)
+    Finished `release` profile [optimized] target(s) in 27.66s
+src-tauri/target/x86_64-pc-windows-gnu/release/milad-command.exe: PE32+ executable for MS Windows 5.02 (GUI), x86-64 (stripped to external PDB), 10 sections
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+package: name='com.miladsaadat.command' versionCode='2' versionName='0.2.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+sdkVersion:'26'
+targetSdkVersion:'35'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_SPECIAL_USE'
+application-label:'Milad Command'
+application-icon-160:'res/drawable/milad.png'
+application: label='Milad Command' icon='res/drawable/milad.png'
+launchable-activity: name='com.miladsaadat.command.Main'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+provides-component:'app-widget'
+main
+other-services
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+PASS packaged Python launcher starts the pinned portal at 127.0.0.1:8765 and the widget at 127.0.0.1:4173

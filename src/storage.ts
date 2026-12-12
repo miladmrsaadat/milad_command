@@ -18,6 +18,7 @@ const approved = [
     "music",
     "agents",
     "dashboard",
+    "inbox",
     ...roster.map((a) => "agent/" + a.id),
   ].map((s) => base + s),
 ];
@@ -28,6 +29,7 @@ export async function launch(url: string) {
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 export const defaults = {
+  receipts: {} as Record<string, import("./core").Receipt>,
   fa: false,
   quiet: false,
   pin: false,
