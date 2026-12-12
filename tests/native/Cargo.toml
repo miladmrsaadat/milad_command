@@ -1,0 +1,9 @@
+[package]
+name = "command-storage-tests"
+version = "0.1.0"
+edition = "2021"
+[lib]
+path = "suite.rs"
+[dev-dependencies]
+rusqlite = {version="0.37", features=["bundled"]}
+serde_json="1"

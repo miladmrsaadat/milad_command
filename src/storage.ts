@@ -1,0 +1,105 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { valid, type Draft } from "./core";
+import links from "./links.json";
+import roster from "./agents.json";
+import { allowed } from "./core";
+export const desktop = isTauri();
+export const base = "http://127.0.0.1:8765/#/";
+export const tools = [
+  "Explorer",
+  "Task Manager",
+  "Control Panel",
+  "Calculator",
+];
+const approved = [
+  ...Object.values(links),
+  ...[
+    "",
+    "music",
+    "agents",
+    "dashboard",
+    ...roster.map((a) => "agent/" + a.id),
+  ].map((s) => base + s),
+];
+export async function launch(url: string) {
+  if (!allowed(url, approved) && !(desktop && tools.includes(url)))
+    throw Error();
+  if (desktop) await invoke("launch", { url });
+  else window.open(url, "_blank", "noopener,noreferrer");
+}
+export const defaults = {
+  fa: false,
+  quiet: false,
+  pin: false,
+  accent: "#42f5c1",
+  motion: "Slide",
+  density: 100,
+  opacity: 92,
+  services: Object.keys(links),
+  hidden: [] as string[],
+  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+};
+export type Preferences = typeof defaults;
+function browserDB() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("milad-command-v1", 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore("outbox");
+      req.result.createObjectStore("settings");
+    };
+    req.onerror = () => reject();
+    req.onsuccess = () => resolve(req.result);
+  });
+}
+export async function save(item: Draft | Preferences) {
+  const preferences = !("operationId" in item);
+  if (!preferences && !valid(item)) throw Error();
+  const payload = JSON.stringify(item);
+  if (desktop) return invoke("save", { payload, preferences });
+  const db = await browserDB();
+  await new Promise<void>((resolve, reject) => {
+    const name = preferences ? "settings" : "outbox";
+    const tx = db.transaction(name, "readwrite");
+    const table = tx.objectStore(name);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject();
+    if (preferences) table.put(payload, 1);
+    else {
+      const req = table.get(item.operationId);
+      req.onsuccess = () => {
+        if (req.result === undefined) table.add(payload, item.operationId);
+        else if (req.result !== payload) tx.abort();
+      };
+    }
+  });
+  db.close();
+}
+export async function load() {
+  let items: string[], prefs: string | null;
+  if (desktop) [items, prefs] = await invoke<[string[], string | null]>("load");
+  else {
+    const db = await browserDB();
+    const read = (name: string) =>
+      new Promise<string[]>((resolve, reject) => {
+        const r = db.transaction(name).objectStore(name).getAll();
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject();
+      });
+    items = await read("outbox");
+    prefs = (await read("settings"))[0];
+    db.close();
+  }
+  const queue: Draft[] = items.map((x) => JSON.parse(x));
+  if (!queue.every(valid)) throw Error();
+  const config: Preferences = { ...defaults, ...JSON.parse(prefs || "{}") };
+  if (
+    ![config.services, config.hidden].every(
+      (a) => Array.isArray(a) && a.every((s) => Object.hasOwn(links, s)),
+    ) ||
+    typeof config.accent !== "string" ||
+    !/^#[a-f\d]{6}$/i.test(config.accent)
+  )
+    throw Error();
+  Intl.DateTimeFormat("en", { timeZone: config.zone });
+  return { queue, config };
+}
