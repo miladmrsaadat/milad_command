@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+gen/
+evidence/
+__pycache__/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+.env*
+Portal/
