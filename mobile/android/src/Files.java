@@ -54,7 +54,7 @@ final class Files extends WebChromeClient {
  public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> next,FileChooserParams params){
   if(callback!=null)callback.onReceiveValue(null);
   callback=next;
-  try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),43);}
+  try{host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(java.util.Arrays.asList(params.getAcceptTypes()).contains("audio/*")?"audio/*":java.util.Arrays.asList(params.getAcceptTypes()).contains("application/json")?"application/json":"image/*").addCategory(Intent.CATEGORY_OPENABLE),43);}
   catch(ActivityNotFoundException ex){callback.onReceiveValue(null);callback=null;}
   return true;
  }

@@ -103,6 +103,15 @@ try {
   const s = await (await api("snapshot", {})).json();
   assert.equal(s.inbox.filter((x) => x.id === a.serverId).length, 1);
   assert.equal(s.agents.length, 10);
+  assert(
+    s.agents.every(
+      (a) =>
+        a.role && a.portrait === "assets/orbit/avatars/" + a.id + "-256.webp",
+    ),
+  );
+  assert.equal(s.routes.music, "music");
+  assert.equal(s.routes.film, null);
+  console.log("PASS portal roles, portrait references and route detection");
   console.log(
     "PASS auth denial, durable replay, changed content 409 and ten roster IDs",
   );

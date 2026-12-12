@@ -10,3 +10,5 @@ __pycache__/
 *.mobileprovision
 .env*
 Portal/
+
+Milad-Suno-private*.json

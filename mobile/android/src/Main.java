@@ -42,7 +42,7 @@ public class Main extends Activity {
    }
    public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     if("https://appassets.androidplatform.net/index.html".equals(r.getUrl().toString()))
-     try{WebResourceResponse response=new WebResourceResponse("text/html","UTF-8",getAssets().open("Milad-Command.html"));response.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy","default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; frame-src 'none'"));return response;}catch(java.io.IOException ignored){}
+     try{WebResourceResponse response=new WebResourceResponse("text/html","UTF-8",getAssets().open("Milad-Command.html"));response.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy","default-src 'none'; img-src data:; media-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; frame-src 'none'"));return response;}catch(java.io.IOException ignored){}
     return null;
    }
   });

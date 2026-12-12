@@ -21,18 +21,28 @@ fn save(app: AppHandle, payload: String, preferences: bool) -> Result<(), ()> {
 fn launch(app: AppHandle, url: String) -> Result<(), ()> {
     let sites: serde_json::Value =
         serde_json::from_str(include_str!("../../src/links.json")).map_err(|_| ())?;
-    let agents: serde_json::Value =
-        serde_json::from_str(include_str!("../../src/agents.json")).map_err(|_| ())?;
     let base = "http://127.0.0.1:8765/#/";
     if sites.as_object().unwrap().values().any(|u| u == &url)
         || ["", "music", "agents", "dashboard", "inbox"]
             .iter()
             .any(|s| url == format!("{base}{s}"))
-        || agents
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|a| url == format!("{}agent/{}", base, a["id"].as_str().unwrap()))
+        || url
+            .strip_prefix("https://suno.com/song/")
+            .is_some_and(|id| {
+                id.len() == 36
+                    && id.bytes().enumerate().all(|(i, b)| {
+                        if [8, 13, 18, 23].contains(&i) {
+                            b == b'-'
+                        } else {
+                            b.is_ascii_hexdigit()
+                        }
+                    })
+            })
+        || url
+            .strip_prefix(&format!("{base}agent/"))
+            .is_some_and(|id| {
+                (1..=48).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase())
+            })
     {
         return app.opener().open_url(url, None::<&str>).map_err(|_| ());
     }
@@ -49,13 +59,19 @@ fn launch(app: AppHandle, url: String) -> Result<(), ()> {
         .map_err(|_| ())?;
     Ok(())
 }
+mod apps;
 mod dock;
+mod windows;
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(dock::setup)
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            custom_url,
+            windows::float_panel,
+            windows::remember_panel,
+            apps::installed,
             load,
             save,
             launch,
@@ -185,4 +201,23 @@ fn update_entry(app: AppHandle, id: i64, image: String, remove: bool) -> Result<
         .map_err(|_| ())?;
     }
     tx.commit().map_err(|_| ())
+}
+#[tauri::command]
+fn custom_url(app: AppHandle, url: String) -> Result<(), ()> {
+    let u = tauri::Url::parse(&url).map_err(|_| ())?;
+    if u.scheme() != "https"
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.query().is_some()
+        || u.fragment().is_some()
+        || u.port().is_some()
+        || !u
+            .domain()
+            .is_some_and(|s| s.contains('.') && !s.ends_with(".local"))
+    {
+        return Err(());
+    }
+    app.opener()
+        .open_url(u.as_str(), None::<&str>)
+        .map_err(|_| ())
 }

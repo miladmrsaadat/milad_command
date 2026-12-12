@@ -24,7 +24,7 @@ try {
     }
     return r.continue();
   });
-  const wait = (n = 300) => page.waitForTimeout(n);
+  const wait = (n = 515) => page.waitForTimeout(n);
   const nav = (name) => page.locator("nav").getByLabel(name, { exact: true });
   const title = () => page.locator("aside h2").innerText();
   const snap = async (name) => {

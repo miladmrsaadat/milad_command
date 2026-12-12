@@ -1,3 +1,17 @@
+import { SunoRows } from "./Suno";
+import { Float, detached, detachable, useVacuum } from "./Floating";
+import { Archive, Mini, useLibrary } from "./Library";
+import { Usage, Apps, Markets, Donut } from "./Modules";
+import {
+  PanelLeftOpen,
+  PanelsLeftBottom,
+  AppWindow,
+  TrendingUp,
+  UserRound,
+  Maximize2,
+  Minimize2,
+  FolderCog,
+} from "lucide-react";
 import { exchange, type Snapshot } from "./bridge";
 import {
   useEffect,
@@ -63,7 +77,7 @@ import {
   tools,
   type Preferences,
 } from "./storage";
-import agents from "./agents.json";
+import offlineAgents from "./agents.json";
 import links from "./links.json";
 import "./style.css";
 
@@ -71,6 +85,14 @@ const words: Record<string, string> = {
   Saving: "در حال ذخیره",
   Saved: "ذخیره شد",
   Folders: "پوشه‌ها",
+  Sara: "سارا",
+  Usage: "مرکز مصرف",
+  "Installed apps": "برنامه‌های نصب‌شده",
+  Markets: "نرخ‌ها",
+  Layouts: "چیدمان",
+  Compact: "فشرده",
+  Full: "کامل",
+  v6: "سارا و تخصص‌ها",
   "Add folder": "افزودن پوشه",
   Home: "خانه",
   "Quick capture": "ثبت سریع",
@@ -164,6 +186,9 @@ const nav: [string, LucideIcon][] = [
   ["Folders", FolderOpen],
   ["Windows tools", Monitor],
   ["Outbox", Inbox],
+  ["Usage", ChartNoAxesColumn],
+  ["Markets", TrendingUp],
+  ["Installed apps", AppWindow],
   ["Settings", Settings2],
 ];
 const icon = (name: string) =>
@@ -180,7 +205,7 @@ const icon = (name: string) =>
   ChartNoAxesColumn;
 const url = (name: string) => links[name as keyof typeof links];
 import Shelf from "./Shelf";
-import { Avatar, Stage } from "./Media";
+import { Avatar, Stage, Sara } from "./Media";
 function Mark({ name }: { name: string }) {
   if (["ChatGPT", "Gemini", "Claude", "Grok", "Manus"].includes(name))
     return (
@@ -292,7 +317,7 @@ function App() {
     [queue, setQ] = useState<Draft[]>([]),
     [ready, setReady] = useState(false),
     [fault, setFault] = useState(false);
-  const [panel, setPanel] = useState("Quick capture"),
+  const [panel, setPanel] = useState(detached || "Quick capture"),
     [last, remember] = useState("Quick capture"),
     [expanded, expand] = useState(true),
     [d, setD] = useState(initial),
@@ -301,7 +326,45 @@ function App() {
     [msg, notify] = useState(""),
     [selected, select] = useState(""),
     [busy, lock] = useState(false);
-  const portrait = (id: string) => <Avatar id={id} quiet={p.quiet} />;
+  const lib = useLibrary();
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    function wake() {
+      clearTimeout(timer);
+      setIdle(false);
+      timer = window.setTimeout(() => setIdle(true), 9500);
+    }
+    const events = ["pointermove", "pointerdown", "keydown", "wheel", "focus"];
+    wake();
+    events.forEach((name) =>
+      window.addEventListener(name, wake, { passive: true }),
+    );
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, wake));
+    };
+  }, []);
+  const [floating, floats] = useState<string[]>([]);
+
+  const profile = p.mode;
+  const layout = p.layout[profile];
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const portrait = (id: string) => {
+    const a = agents.find((x) => x.id === id);
+    return a &&
+      offlineAgents.some((x) => x.id === a.id) &&
+      (!("portrait" in a) ||
+        a.portrait === "assets/orbit/avatars/" + a.id + "-256.webp") ? (
+      <Avatar id={id} quiet={p.quiet || idle} />
+    ) : (
+      <UserRound />
+    );
+  };
   const [status, setStatus] = useState("");
   const writes = useRef(Promise.resolve());
   const searchBox = useRef<HTMLInputElement>(null);
@@ -311,19 +374,37 @@ function App() {
   const [snapshot, snapshotSet] = useState<Snapshot>(),
     [syncing, syncSet] = useState(false),
     [problem, problemSet] = useState("");
+  const agents = snapshot ? snapshot.agents : offlineAgents;
   const session = useRef("");
   const pending = queue.filter((x) => !p.receipts[x.operationId]);
   const local = (en: string, fa: string) => (p.fa ? fa : en);
+  async function retry(item?: Draft) {
+    const code = session.current;
+    for (let i = 0; ; i++)
+      try {
+        return await exchange(code, item);
+      } catch (e) {
+        if (
+          i >= 2 ||
+          !(e instanceof Error) ||
+          ["401", "403", "409", "413"].includes(e.message) ||
+          code !== session.current
+        )
+          throw e;
+        await new Promise((resolve) => setTimeout(resolve, 700 * 2 ** i));
+        if (code !== session.current) throw Error();
+      }
+  }
   async function sync(item?: Draft) {
     if (syncing) return;
     syncSet(true);
     problemSet("");
     try {
       if (item) {
-        const receipt = await exchange(session.current, item);
+        const receipt = await retry(item);
         settings({ receipts: { ...p.receipts, [item.operationId]: receipt } });
       }
-      snapshotSet(await exchange(session.current));
+      snapshotSet(await retry());
     } catch (err) {
       snapshotSet(undefined);
       problemSet(
@@ -363,22 +444,44 @@ function App() {
   }, [msg]);
   useEffect(() => {
     document.documentElement.lang = p.fa ? "fa" : "en";
-    if (ready && desktop)
+    if (ready && desktop && !detached)
       getCurrentWindow()
         .setAlwaysOnTop(p.pin)
         .catch(() => notify("Launch failed"));
   }, [p.fa, p.pin, ready]);
   const visible = expanded && !!panel;
   useEffect(() => {
-    if (!desktop || !ready) return;
+    if (!desktop || !ready || detached) return;
     const resize = () =>
       invoke("fit", { expanded, paired: visible }).catch(() =>
         notify("Launch failed"),
       );
-    const timer = setTimeout(resize, !expanded || !visible ? 230 : 0);
+    const timer = setTimeout(
+      resize,
+      !expanded || !visible ? (p.motion === "Vacuum" ? 415 : 230) : 0,
+    );
     return () => clearTimeout(timer);
   }, [expanded, visible, ready]);
+  const vacuum = p.motion === "Vacuum" && !p.quiet;
+  useVacuum(ready, visible, vacuum, last, "aside");
+  useVacuum(ready, expanded, vacuum, "Home", ".board");
+  function detach(name: string) {
+    if (desktop)
+      invoke("float_panel", { module: name, profile, create: true })
+        .then(() => show(""))
+        .catch(() => notify("Launch failed"));
+    else {
+      floats((old) => [...new Set([...old, name])]);
+      show("");
+    }
+  }
   function show(name: string) {
+    if (detached && !name) name = detached;
+    if (name && floating.includes(name)) {
+      floats((old) => old.filter((x) => x !== name));
+      return;
+    }
+
     expand(true);
     if (name) remember(name);
     setPanel(name);
@@ -390,11 +493,21 @@ function App() {
       expand(!expanded);
       return;
     }
-    show(expanded && name === panel ? "" : name);
+    if (desktop && !detached && detachable.includes(name)) {
+      invoke("float_panel", { module: name, profile, create: false })
+        .then((exists) => {
+          if (!exists) show(expanded && name === panel ? "" : name);
+        })
+        .catch(() => notify("Launch failed"));
+    } else show(expanded && name === panel ? "" : name);
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        if (detached) {
+          getCurrentWindow().close();
+          return;
+        }
         if (visible) {
           if (review && panel === "Quick capture") preview(false);
           else show("");
@@ -464,6 +577,7 @@ function App() {
   ) => (
     <button
       key={name}
+      data-anchor={name}
       title={t(name)}
       aria-label={t(name)}
       className={active ? "active" : ""}
@@ -501,7 +615,8 @@ function App() {
       <button
         className="usage"
         aria-label={name + " usage"}
-        title={t("Usage unavailable")}
+        data-anchor={name}
+        title={t("Usage")}
         onClick={() => show(name)}
       >
         <ChartNoAxesColumn />
@@ -634,20 +749,7 @@ function App() {
           {field("Priority", pick("priority", priorities))}
           {field(
             "Agent",
-            <div className="agentSelect">
-              {d.agentId && portrait(d.agentId)}
-              <select
-                value={d.agentId}
-                onChange={(e) => change({ agentId: e.target.value })}
-              >
-                <option value="">{t("Unassigned")}</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {who(a.id)}
-                  </option>
-                ))}
-              </select>
-            </div>,
+            agentPicker(d.agentId, (agentId) => change({ agentId })),
           )}
         </div>
         <div className="pair">
@@ -690,7 +792,8 @@ function App() {
           {snapshot
             ? local("Last read", "آخرین دریافت") +
               " · " +
-              new Date(snapshot.at).toLocaleTimeString()
+              new Date(snapshot.at).toLocaleTimeString() +
+              (now - snapshot.at > 300000 ? local(" · Stale", " · قدیمی") : "")
             : t("Bridge unavailable")}
         </small>
         {problem && <p role="alert">{problem}</p>}
@@ -736,15 +839,130 @@ function App() {
       </>
     );
   }
+  function agentPicker(value: string, onChange: (id: string) => void) {
+    return (
+      <div className="agentSelect">
+        {value && portrait(value)}
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{t("Unassigned")}</option>
+          {agents.map((a) => (
+            <option key={a.id} value={a.id}>
+              {who(a.id)}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
   function contents(panel: string) {
     switch (panel) {
       case "Quick capture":
         return capture();
       case "Calendar":
         return <Month p={p} />;
+      case "Sara":
+        return (
+          <>
+            <div className="saraLarge">
+              <Sara quiet={p.quiet || idle} />
+            </div>
+            <h2>{t("Sara")}</h2>
+            <p>
+              {local(
+                "Portal v6 portrait · No verified assignment ID",
+                "تصویر پورتال نسخه ۶ · شناسهٔ مسئول تأیید نشده است",
+              )}
+            </p>
+            <button className="primary" onClick={() => show("v6")}>
+              {t("v6")}
+            </button>
+            {open("Open portal", base)}
+          </>
+        );
+      case "Usage":
+        return (
+          <Usage
+            data={lib.data}
+            fa={p.fa}
+            providers={[...p.services, ...Object.keys(p.custom)]}
+            initial=""
+          />
+        );
+      case "Installed apps":
+        return <Apps fa={p.fa} />;
+      case "Markets":
+        return <Markets fa={p.fa} />;
+      case "Approvals":
+        return (
+          <>
+            {connect()}
+            {snapshot ? (
+              snapshot.tasks.filter(
+                (x) => x.approval && !x.approved && x.status !== "done",
+              ).length ? (
+                snapshot.tasks
+                  .filter(
+                    (x) => x.approval && !x.approved && x.status !== "done",
+                  )
+                  .map((task) => (
+                    <article key={task.id}>
+                      {task.title}
+                      <small>{who(task.agent || "")}</small>
+                    </article>
+                  ))
+              ) : (
+                <small>
+                  {local("No pending approvals", "تأییدی در انتظار نیست")}
+                </small>
+              )
+            ) : (
+              <small>{t("No verified data")}</small>
+            )}
+            {open("Agents", base + "agents")}
+          </>
+        );
+      case "Layouts":
+        return (
+          <>
+            <h3>{t(profile)}</h3>
+            {(["clock", "providers", "studios", "crew"] as const).map(
+              (id, i) => (
+                <button
+                  key={id}
+                  className="item"
+                  onClick={() =>
+                    settings({
+                      layout: {
+                        ...p.layout,
+                        [profile]: { ...layout, [id]: !layout[id] },
+                      },
+                    })
+                  }
+                >
+                  {t(
+                    ["Calendar", "AI tools", "Workspaces", "Portal agents"][i],
+                  )}
+                  {layout[id] ? <Eye /> : <EyeOff />}
+                </button>
+              ),
+            )}
+            <button
+              className="primary"
+              onClick={() =>
+                settings({ mode: profile === "Full" ? "Compact" : "Full" })
+              }
+            >
+              {t(profile === "Full" ? "Compact" : "Full")}
+            </button>
+          </>
+        );
       case "Settings":
         return (
           <div className="stack">
+            <button className="item" onClick={() => show("Layouts")}>
+              {t("Layouts")} · {t(profile)}
+              <FolderCog />
+            </button>
             {field(
               "Language",
               <select
@@ -798,6 +1016,16 @@ function App() {
               />,
             )}
             {field(
+              local("Blur", "محو پس‌زمینه"),
+              <input
+                type="range"
+                min="0"
+                max="40"
+                value={p.blur}
+                onChange={(e) => settings({ blur: +e.target.value })}
+              />,
+            )}
+            {field(
               "Density",
               <input
                 type="range"
@@ -813,7 +1041,7 @@ function App() {
                 value={p.motion}
                 onChange={(e) => settings({ motion: e.target.value })}
               >
-                {["Slide", "Fade", "Fold"].map((s) => (
+                {["Vacuum", "Slide", "Fade", "Fold"].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>,
@@ -877,6 +1105,59 @@ function App() {
         return (
           <>
             {connect()}
+            <Donut s={snapshot} fa={p.fa} />
+            {snapshot && (
+              <details>
+                <summary>
+                  {local("Open tasks by agent", "کارهای باز به تفکیک ایجنت")}
+                </summary>
+                {agents.map((a) => (
+                  <button
+                    className="item"
+                    key={a.id}
+                    onClick={() => go(base + "agent/" + a.id)}
+                  >
+                    {portrait(a.id)}
+                    {who(a.id)}
+                    <b>
+                      {
+                        snapshot.tasks.filter(
+                          (r) => r.agent === a.id && r.status !== "done",
+                        ).length
+                      }
+                    </b>
+                  </button>
+                ))}
+              </details>
+            )}
+            <button className="item" onClick={() => show("Approvals")}>
+              {t("Approvals")}
+              <ChevronRight />
+            </button>
+            {lib.data && (
+              <details>
+                <summary>
+                  Suno · {local("Imported", "واردشده")} ·{" "}
+                  {lib.data.songs.length}
+                </summary>
+                <SunoRows fa={p.fa} songs={lib.data.songs.slice(0, 10)} />
+              </details>
+            )}
+            <details>
+              <summary>
+                {t("Songs")} · {local("Local", "محلی")} · {lib.tracks.length}
+              </summary>
+              {lib.tracks.slice(0, 10).map((song) => (
+                <button
+                  key={song.id}
+                  className="item"
+                  onClick={() => lib.choose(song)}
+                >
+                  {song.title}
+                  <Music2 />
+                </button>
+              ))}
+            </details>
             {snapshot ? (
               <>
                 <small>
@@ -896,7 +1177,9 @@ function App() {
                     ],
                     [
                       t("Approvals"),
-                      snapshot.tasks.filter((x) => x.approval && !x.approved),
+                      snapshot.tasks.filter(
+                        (x) => x.approval && !x.approved && x.status !== "done",
+                      ),
                     ],
                     [local("Projects", "پروژه‌ها"), snapshot.projects],
                   ] as const
@@ -909,7 +1192,10 @@ function App() {
                       <article key={row.id}>
                         <bdi>{row.title}</bdi>
                         <small>
-                          {row.agent && who(row.agent)} {row.status || row.id}
+                          {row.agent && who(row.agent)}{" "}
+                          {[row.status, row.prio, row.stage, row.next]
+                            .filter(Boolean)
+                            .join(" · ") || row.id}
                         </small>
                       </article>
                     ))}
@@ -925,10 +1211,7 @@ function App() {
       case "Music archive":
         return (
           <>
-            <div className="cover" />
-            <p>
-              {t("Bridge unavailable")} · {t("No verified data")}
-            </p>
+            <Archive fa={p.fa} lib={lib} />
             {open("Open Suno", links.Suno)}
             {open("Music projects", base + "music")}
           </>
@@ -939,11 +1222,26 @@ function App() {
         return (
           <>
             {!desktop && <p>{t("Windows app required")}</p>}
-            {tools.map((k) => open(k, k))}
+            {tools.map((k) => (
+              <div className="service" key={k}>
+                {!p.hiddenTools.includes(k) && open(k, k)}
+                {p.hiddenTools.includes(k) && <small>{k}</small>}
+                {action(
+                  k + " visibility",
+                  p.hiddenTools.includes(k) ? EyeOff : Eye,
+                  () =>
+                    settings({
+                      hiddenTools: p.hiddenTools.includes(k)
+                        ? p.hiddenTools.filter((x) => x !== k)
+                        : [...p.hiddenTools, k],
+                    }),
+                )}
+              </div>
+            ))}
           </>
         );
       case "v6":
-        return <Stage quiet={p.quiet} />;
+        return <Stage quiet={p.quiet || idle} />;
       case "Agents":
         return (
           <>
@@ -951,6 +1249,15 @@ function App() {
               {p.fa ? "سارا و تخصص‌ها · نسخه ۶" : "Sara & specialties · v6"}
               <ChevronRight />
             </button>
+            <small>
+              {snapshot
+                ? local("Portal roster", "فهرست پورتال")
+                : local(
+                    "Offline roster · Status unknown",
+                    "فهرست آفلاین · وضعیت نامشخص",
+                  )}
+            </small>
+            {field("Agent", agentPicker(selected, select))}
             {agents
               .filter((a) => !selected || selected === a.id)
               .map((a) => (
@@ -975,6 +1282,72 @@ function App() {
       case "AI tools":
         return (
           <>
+            <button className="item" onClick={() => show("Usage")}>
+              {t("Usage")}
+              <ChartNoAxesColumn />
+            </button>
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget),
+                  name = String(f.get("name")).trim(),
+                  raw = String(f.get("url")).trim();
+                try {
+                  const u = new URL(raw);
+                  if (
+                    !name ||
+                    !/^https:$/.test(u.protocol) ||
+                    u.username ||
+                    u.password ||
+                    u.search ||
+                    u.hash ||
+                    u.port ||
+                    !/^([a-z0-9-]+[.])+[a-z]{2,}$/.test(u.hostname) ||
+                    u.hostname.endsWith(".local")
+                  )
+                    throw Error();
+                  settings({ custom: { ...p.custom, [name]: u.href } });
+                  e.currentTarget.reset();
+                } catch {
+                  notify("Invalid HTTPS destination");
+                }
+              }}
+            >
+              <div className="pair">
+                <input
+                  required
+                  name="name"
+                  maxLength={30}
+                  placeholder={local("Provider", "نام سرویس")}
+                />
+                <input required name="url" type="url" placeholder="https://…" />
+              </div>
+              <button className="primary">
+                {local("Save provider", "ذخیرهٔ سرویس")}
+              </button>
+            </form>
+            {Object.entries(p.custom).map(([name, target]) => (
+              <div className="service" key={name}>
+                <button
+                  title={target}
+                  onClick={() =>
+                    desktop
+                      ? invoke("custom_url", { url: target }).catch(() =>
+                          notify("Launch failed"),
+                        )
+                      : window.open(target, "_blank", "noopener,noreferrer")
+                  }
+                >
+                  {name} <small>{new URL(target).hostname}</small>
+                </button>
+                {action("Remove " + name, X, () => {
+                  const custom = { ...p.custom };
+                  delete custom[name];
+                  settings({ custom });
+                })}
+              </div>
+            ))}
             {p.services.map((name) => (
               <div
                 key={name}
@@ -1015,7 +1388,7 @@ function App() {
           ...destinations,
           ...p.services,
           ...agents.map((a) => a.id),
-          ...tools,
+          ...tools.filter((k) => !p.hiddenTools.includes(k)),
         ].filter((k) =>
           (
             k +
@@ -1066,9 +1439,46 @@ function App() {
                 </>
               ) : (
                 <>
-                  <p>{t("Studio route unavailable")}</p>
                   {panel === "Music Studio" &&
-                    open("Music projects", base + "music")}
+                  snapshot?.routes?.music === "music" ? (
+                    <>
+                      {open("Music projects", base + "music")}
+                      {snapshot.projects
+                        .filter((r) => r.cat === "music" && !r.done)
+                        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+                        .slice(0, 1)
+                        .map((r) => (
+                          <article key={r.id}>
+                            {r.title}
+                            <small>
+                              {r.id} · {r.next || t("No verified data")}
+                            </small>
+                            <button
+                              onClick={() => {
+                                change({
+                                  kind: "Task",
+                                  destination: panel,
+                                  projectId: r.id,
+                                });
+                                show("Quick capture");
+                              }}
+                            >
+                              {t("New task")}
+                            </button>
+                          </article>
+                        ))}
+                    </>
+                  ) : (
+                    <>
+                      <p>{t("Studio route unavailable")}</p>
+                      {panel === "Music Studio" &&
+                        open("Music projects", base + "music")}
+                    </>
+                  )}
+                  <small>
+                    {local("Final output", "خروجی نهایی")} ·{" "}
+                    {t("No verified data")}
+                  </small>
                 </>
               )}
               {["Idea", "Task"].map((kind) => (
@@ -1090,8 +1500,13 @@ function App() {
           return (
             <>
               <Mark name={panel} />
-              <p>{t("Usage unavailable")}</p>
-              {panel === "Suno" && <p>Creation — · Download —</p>}
+              <Usage
+                data={lib.data}
+                fa={p.fa}
+                providers={[...p.services, ...Object.keys(p.custom)]}
+                initial={panel}
+              />
+
               {open("Official website", url(panel))}
             </>
           );
@@ -1107,6 +1522,8 @@ function App() {
     <main
       className={[
         desktop ? "native" : "",
+        profile,
+        detached ? "detached" : "",
         expanded ? "" : "closed",
         visible ? "paired" : "",
         p.motion,
@@ -1116,92 +1533,171 @@ function App() {
       style={
         {
           "--a": p.accent,
+          "--blur": p.blur + "px",
           "--alpha": p.opacity / 100,
           "--gap": p.density * 0.18 + "px",
         } as CSSProperties
       }
     >
-      <nav className="glass">
-        <img
-          data-tauri-drag-region
-          src="./logo-milad-v2-256.png"
-          alt="Milad Saadat"
-        />
-        {nav.map(([key, I]) =>
-          action(
-            key,
-            I,
-            () => toggle(key),
-            expanded && (key === "Home" || key === panel),
-          ),
-        )}
-        {desktop && action("Close", X, () => getCurrentWindow().close())}
-      </nav>
-      <div className="board glass" inert={!expanded}>
-        <header data-tauri-drag-region>
-          <div data-tauri-drag-region>
-            <h1 data-tauri-drag-region>Milad Command</h1>
-            <small dir="rtl" data-tauri-drag-region>
-              مدیریت کل امور اجرایی میلاد سعادت
-            </small>
-          </div>
-          {action("Search", Search, () => toggle("Search"), panel === "Search")}
-          {desktop &&
-            action("Pin", Pin, () => settings({ pin: !p.pin }), p.pin)}
-          {action("Collapse", Minus, () => expand(false))}
-        </header>
-        <Time config={p} open={() => toggle("Calendar")} />
-        {group(
-          "AI tools",
-          Layers,
-          <div className="providers">
-            {p.services
-              .filter((n) => !p.hidden.includes(n))
-              .slice(0, 6)
-              .map(provider)}
-            {p.hidden.length === p.services.length && (
-              <button onClick={() => show("AI tools")}>{t("Manage")}</button>
+      {!detached && (
+        <>
+          <nav className="glass">
+            <img
+              data-tauri-drag-region
+              src="./logo-milad-v2-256.png"
+              alt="Milad Saadat"
+            />
+            {nav.map(([key, I]) =>
+              action(
+                key,
+                I,
+                () => toggle(key),
+                floating.includes(key) ||
+                  (expanded && (key === "Home" || key === panel)),
+              ),
             )}
-          </div>,
-        )}
-        {group(
-          "Workspaces",
-          Command,
-          <div className="studios">{destinations.map(studio)}</div>,
-          false,
-        )}
-        {group(
-          "Portal agents",
-          Users,
-          <div className="crew">
-            {agents.slice(0, 6).map((a) => agent(a.id))}
-          </div>,
-          true,
-        )}
-        <footer>
-          <small>
-            <CloudOff />
-            {snapshot ? local("Portal snapshot", "آخرین دریافت") : t("Offline")}
-          </small>
-          <button onClick={() => toggle("Outbox")}>
-            <Inbox />
-            {pending.length} {t("Pending")}
-          </button>
-          <button className="primary" onClick={() => toggle("Quick capture")}>
-            <Plus />
-            {t("Quick capture")}
-          </button>
-        </footer>
-      </div>
-      <aside className="glass" key={last} inert={!visible}>
-        <header data-tauri-drag-region>
-          <I />
-          <h2 data-tauri-drag-region>{t(last)}</h2>
-          {last === "Settings" && <small role="status">{t(status)}</small>}
-          {action("Close", X, () => show(""))}
-        </header>
-        {contents(last)}
-      </aside>
+            <button
+              className="saraEntry"
+              data-anchor="Sara"
+              aria-label={t("Sara")}
+              title={t("Sara")}
+              onClick={() => toggle("Sara")}
+            >
+              <Sara quiet={p.quiet || idle} />
+            </button>
+            {desktop && action("Close", X, () => getCurrentWindow().close())}
+          </nav>
+          <div className="board glass" inert={!expanded}>
+            <header data-tauri-drag-region>
+              <div data-tauri-drag-region>
+                <h1 data-tauri-drag-region>Milad Command</h1>
+                <small dir="rtl" data-tauri-drag-region>
+                  مدیریت کل امور اجرایی میلاد سعادت
+                </small>
+              </div>
+              {action("Layouts", FolderCog, () => toggle("Layouts"))}
+              {action(
+                profile === "Full" ? "Compact" : "Full",
+                profile === "Full" ? Minimize2 : Maximize2,
+                () =>
+                  settings({ mode: profile === "Full" ? "Compact" : "Full" }),
+              )}
+              {action(
+                "Search",
+                Search,
+                () => toggle("Search"),
+                panel === "Search",
+              )}
+              {desktop &&
+                action("Pin", Pin, () => settings({ pin: !p.pin }), p.pin)}
+              {action("Collapse", Minus, () => expand(false))}
+            </header>
+            {layout.clock && (
+              <div className="clockCard">
+                <Time config={p} open={() => toggle("Calendar")} />
+                <button
+                  className="saraHero"
+                  aria-label={local("Open Sara", "نمایش سارا")}
+                  onClick={() => toggle("Sara")}
+                >
+                  <Sara quiet={p.quiet || idle} />
+                  <span>{t("Sara")} ♡</span>
+                </button>
+              </div>
+            )}
+            {layout.providers &&
+              group(
+                "AI tools",
+                Layers,
+                <div className="providers">
+                  {p.services
+                    .filter((n) => !p.hidden.includes(n))
+                    .slice(0, 6)
+                    .map(provider)}
+                  {p.hidden.length === p.services.length && (
+                    <button onClick={() => show("AI tools")}>
+                      {t("Manage")}
+                    </button>
+                  )}
+                </div>,
+              )}
+            {layout.studios &&
+              group(
+                "Workspaces",
+                Command,
+                <div className="studios">{destinations.map(studio)}</div>,
+                false,
+              )}
+            {layout.crew &&
+              group(
+                "Portal agents",
+                Users,
+                <div className="crew">
+                  {agents.slice(0, 6).map((a) => agent(a.id))}
+                </div>,
+                true,
+              )}
+            <footer>
+              <small>
+                <CloudOff />
+                {snapshot
+                  ? local("Portal snapshot", "آخرین دریافت")
+                  : t("Offline")}
+              </small>
+              <button onClick={() => toggle("Outbox")}>
+                <Inbox />
+                {pending.length} {t("Pending")}
+              </button>
+              <button
+                className="primary"
+                onClick={() => toggle("Quick capture")}
+              >
+                <Plus />
+                {t("Quick capture")}
+              </button>
+            </footer>
+          </div>
+          <aside className="glass" key={last} inert={!visible}>
+            <header data-tauri-drag-region>
+              <I />
+              <h2 data-tauri-drag-region>{t(last)}</h2>
+              {last === "Settings" && <small role="status">{t(status)}</small>}
+              {detachable.includes(last) && (
+                <button
+                  aria-label="Float panel"
+                  title={local("Float panel", "پنجره جدا")}
+                  onClick={() => detach(last)}
+                >
+                  <PanelLeftOpen />
+                </button>
+              )}
+              {action("Close", X, () => show(""))}
+            </header>
+            {contents(last)}
+          </aside>
+        </>
+      )}
+      {(detached ? [detached] : floating).map((name) => (
+        <Float
+          key={profile + name}
+          profile={profile}
+          name={name}
+          title={t(detached ? panel : name)}
+          close={() =>
+            detached
+              ? getCurrentWindow().close()
+              : floats((old) => old.filter((n) => n !== name))
+          }
+        >
+          {detached && panel !== name && (
+            <button className="item" onClick={() => show(name)}>
+              {t(name)} ↩
+            </button>
+          )}
+          {contents(detached ? panel : name)}
+        </Float>
+      ))}
+      <Mini lib={lib} />
       {msg && <output>{t(msg)}</output>}
     </main>
   );

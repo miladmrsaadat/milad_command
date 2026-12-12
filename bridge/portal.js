@@ -8,30 +8,54 @@
   function snapshot() {
     const tasks = Agents.data()
       .items.filter((t) => !t.sample)
-      .map(({ id, title, agent, status, approval, approved }) => ({
+      .map(({ id, title, agent, status, approval, approved, stage, prio }) => ({
         id,
         title,
         agent,
         status,
         approval,
         approved,
+        stage,
+        prio,
       }));
     const projects = S.projects
       .filter((p) => !p.sample)
-      .map(({ id, title, cat, done }) => ({ id, title, cat, done }));
-    const inbox = Extras.data().inbox.map(({ id, text, kind, at }) => ({
-      id,
-      title: text,
-      kind,
-      at,
-    }));
+      .slice()
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .map(({ id, title, cat, done, next, updatedAt }) => ({
+        id,
+        title,
+        cat,
+        done,
+        next,
+        updatedAt,
+      }));
+    const inbox = Extras.data()
+      .inbox.slice()
+      .sort((a, b) => (b.at || 0) - (a.at || 0))
+      .map(({ id, text, kind, at }) => ({
+        id,
+        title: text,
+        kind,
+        at,
+      }));
     return {
       version: 1,
+      routes: {
+        music: typeof ROUTES.music === "function" ? "music" : null,
+        film: typeof ROUTES.film === "function" ? "film" : null,
+      },
       at: Date.now(),
       projects,
       tasks,
       inbox,
-      agents: Agents.AG.filter((a) => !a.ext).map((a) => a.id),
+      agents: Agents.AG.filter((a) => !a.ext).map(({ id, fa, en, role }) => ({
+        id,
+        fa,
+        en,
+        role,
+        portrait: "assets/orbit/avatars/" + id + "-256.webp",
+      })),
     };
   }
   button.onclick = async () => {

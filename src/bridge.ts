@@ -6,16 +6,29 @@ type Row = {
   kind?: string;
   status?: string;
   agent?: string;
+  stage?: string;
+  prio?: string;
+  next?: string;
+  done?: boolean;
+  updatedAt?: number;
   approval?: boolean;
   approved?: boolean;
 };
 export type Snapshot = {
   version: 1;
   at: number;
+  routes?: { music: "music" | null; film: "film" | null };
   projects: Row[];
   tasks: Row[];
   inbox: Row[];
-  agents: string[];
+  agents: {
+    id: string;
+    fa: string;
+    en: string;
+    role: string;
+    portrait: string;
+    status?: string;
+  }[];
 };
 export async function exchange(code: string, draft?: Draft) {
   const usb = (
@@ -71,7 +84,25 @@ export async function exchange(code: string, draft?: Draft) {
     ![data.projects, data.tasks, data.inbox, data.agents].every(
       Array.isArray,
     ) ||
-    !Number.isFinite(data.at)
+    !Number.isFinite(data.at) ||
+    !data.agents.every(
+      (a: Snapshot["agents"][number]) =>
+        a &&
+        typeof a.id === "string" &&
+        /^[a-z]{1,48}$/.test(a.id) &&
+        [a.fa, a.en, a.role].every(
+          (x) => typeof x === "string" && x.length > 0,
+        ) &&
+        a.portrait === "assets/orbit/avatars/" + a.id + "-256.webp",
+    ) ||
+    new Set(data.agents.map((a: { id: string }) => a.id)).size !==
+      data.agents.length ||
+    ![data.projects, data.tasks, data.inbox].every((rows) =>
+      rows.every(
+        (r: Row) =>
+          r && typeof r.id === "string" && typeof r.title === "string",
+      ),
+    )
   )
     throw Error();
   return data;

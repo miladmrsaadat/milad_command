@@ -1,0 +1,84 @@
+0.3.0 | Linux cross-build and browser results | 2026-12-12 UTC
+v24.22.3
+5fbb09ff3801ac406e06293a040ddc73ef7da162
+
+> milad-command@0.3.0 test
+> node --test tests/*.test.ts
+
+✔ distinct operation IDs and required fields (4.344864ms)
+✔ receipt needs matching operation and revision (0.17305ms)
+✔ launcher requires exact URL match (0.127411ms)
+✔ reorder cannot inject new sites (0.50074ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 102.576307
+running 2 tests
+test bounds::restores_within_work_area ... ok
+test store::durable_outbox ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== audit
+PASS multiple panels, toggle, compact persistence, manual Suno units, local audio playback and player persistence
+Errors []
+== integration
+PASS pairing, authenticated snapshot and widget to real portal inbox in disposable profile
+PASS portal roles, portrait references and route detection
+PASS auth denial, durable replay, changed content 409 and ten roster IDs
+PASS offline PWA restart and RTL
+== smoke
+PASS rapid toggles, Escape, dock, studio task routing
+PASS offline double-submit and persistence after reload
+PASS search, reduced motion, RTL settings persistence, calendar
+PASS mobile viewport and corrupted storage fails closed
+PASS no page exceptions or external requests
+PASS denied IndexedDB access fails closed
+== images
+PASS mock file and folder handles, actual image inputs, aspect ratio, masks, persistence, SVG rejection, shortcut removal
+== standalone
+PASS single-file HTML images, local draft reload and no network
+== private-index
+PASS private index validation, pagination, balances, recent songs, session isolation and zero external requests
+== feeds
+Fixture BTC/USD displayed
+Fixture USDT/USD unavailable
+Fixture USD/IRR unavailable
+PASS request cap
+Public HTTPS BTC/USD displayed
+Public HTTPS USDT/USD displayed
+Public HTTPS USD/IRR displayed
+PASS request cap
+Linux headless Chromium 156.0.8078.79 1366x840 full mode, default motion, browser process group
+Idle 5.02s 1.2% of one core 591.6 MiB PSS 7/7 processes measured
+Ten Vacuum toggles 4.56s 119.4% of one core 616.7 MiB PSS 7/7 processes measured
+rAF 138 intervals, median 33.3 ms, p95 33.4 ms
+{
+  funnel: true,
+  delta: 0.0016100011042848794,
+  rate: -1,
+  playState: 'running'
+}
+PASS 3D funnel, endpoint within 1 CSS pixel and in-flight reversal
+Desktop binary cross-compiled. No Windows runtime result.
+   Compiling milad-command v0.3.0
+    Finished `release` profile [optimized] target(s) in 51.61s
+CRC (0xD0BB7C02):                  4 / 4 bytes
+
+Total size:                 15682878 / 29264901 bytes (53.5%)
+evidence/Milad-Command-Setup.exe: PE32 executable for MS Windows 4.00 (GUI), Intel i386 (stripped to external PDB), Nullsoft Installer self-extracting archive, 7 sections
+Archive:  evidence/Milad-Command-Portable.zip
+    testing: milad-command.exe        OK
+    testing: WebView2Loader.dll       OK
+    testing: OFL-estedad.txt          OK
+No errors detected in compressed data of evidence/Milad-Command-Portable.zip.
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+f107938d0b884f712ca5eed88d5f7d2fa0de7b443e95ec1cd2de11ab84c3d1c8  evidence/Milad-Command.html
+d6e63367311ac9ddb3885fb9b8aa7310cf463bcf239e2bcf4185ebc03302b3f2  evidence/Milad-Command-test.apk
+44ff31cb28c27fc71b8e2209355926ad9b9903f19081704eb7f1edbbad1a0ffd  evidence/Milad-Command-Portable.zip
+b0ed0deea7201049addfd38a7c5ad5f338a648fd7d37def40c7ba4cd2f5024fc  evidence/Milad-Command-Setup.exe

@@ -1,6 +1,8 @@
-# Milad Command 0.2.0
+# Milad Command 0.3.0
 
 A standalone desktop widget and mobile companion for [Milad Portal](https://github.com/miladmrsaadat/milad-portal). Development preview. Read [the Persian guide](GUIDE-FA.md) and [connector contract](BRIDGE.md).
+
+[Feature audit](docs/COMPLIANCE.md) · [Read-only integrations](docs/ADAPTERS.md) · [Persian illustrated guide](docs/Guide-FA.pdf) · [Browser video](docs/Walkthrough.mp4)
 
 ![Persian desktop](docs/screens/new-rtl.png)
 
@@ -32,4 +34,12 @@ The iOS 17 companion and WidgetKit home shortcut are source only. On macOS, buil
 
 The default ten animated WebP avatars come from multi-file/assets/orbit/avatars at the main portal revision above. The original stills in src/portraits are used for reduced motion. The v6 gallery uses the ten matching WebM clips and poster files from feat/portrait-command-portal at f8609bf7bd6ec7657ca98a8a8be26b6d987e2eb0. Specialty portraits are not reassigned to unrelated agent IDs. Logo, symbols, Estedad and audio portal cards are credited in docs/history. The 0.1 historical notes describe the earlier build only.
 
-SQLite and browser storage are local and unencrypted. Never enter secrets in captures. With the app closed, back up %LOCALAPPDATA%/com.miladsaadat.command/ before changing versions. No network sync runs until pairing and explicit requests. No automated spending or approval, account access, live Suno library, provider usage polling, studio production engines, native vacuum distortion, independent native panels, system inventory, voice input, feed polling or production deployment is included.
+SQLite and browser storage are local and unencrypted. Never enter secrets in captures. With the app closed, back up %LOCALAPPDATA%/com.miladsaadat.command/ before changing versions. No network sync runs until pairing and explicit requests. Automatic generation, remote account polling, production deployment and voice input are disabled. The official Suno session connector was used outside the widget. Open a trusted private milad.suno/1 index in Music archive to browse metadata and see separate balances in the same window. No account data ships in this repository. Local tracks are copied into IndexedDB. Public quotes require an explicit refresh.
+
+## Packaging and validation
+
+To reproduce the per-user NSIS installer on the MinGW cross-build, create evidence/ and run makensis packaging/installer.nsi with NSIS 3.11 after cargo build. The installer places the x64 binary, loader and font license in the current user's Programs directory and adds Start and desktop shortcuts. It requires WebView2 already installed. Exit through the tray before uninstall. User data is preserved. With the app closed restore a compatible backup to the same application data folder after preserving the current folder separately.
+
+With localhost port 4173 running, execute node tests/audit.mjs (requires system FFmpeg and Playwright FFmpeg), node tests/private-index.mjs (synthetic by default), node tests/feeds.mjs and node tests/performance.mjs on Linux. Only use the optional --live flag on the feed test for three public HTTPS requests. The private index test optionally takes a local path and does not print metadata. See docs/tests-v3.txt for the latest run. docs/tests.txt is historical.
+
+The test video is from Chromium. It uses a local test tone and a manual example entry. The performance report covers the whole headless browser process group on Linux. Windows hardware validation is outstanding.

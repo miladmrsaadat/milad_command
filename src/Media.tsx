@@ -114,3 +114,6 @@ export function Stage({ quiet }: { quiet: boolean }) {
     </div>
   );
 }
+export function Sara({ quiet }: { quiet: boolean }) {
+  return <Portrait quiet={quiet} path="./stage/sara-working.webm" />;
+}

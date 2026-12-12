@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { valid, type Draft } from "./core";
 import links from "./links.json";
-import roster from "./agents.json";
+
 import { allowed } from "./core";
 export const desktop = isTauri();
 export const base = "http://127.0.0.1:8765/#/";
@@ -13,28 +13,39 @@ export const tools = [
 ];
 const approved = [
   ...Object.values(links),
-  ...[
-    "",
-    "music",
-    "agents",
-    "dashboard",
-    "inbox",
-    ...roster.map((a) => "agent/" + a.id),
-  ].map((s) => base + s),
+  ...["", "music", "agents", "dashboard", "inbox"].map((s) => base + s),
 ];
 export async function launch(url: string) {
-  if (!allowed(url, approved) && !(desktop && tools.includes(url)))
+  if (
+    !allowed(url, approved) &&
+    !/^https:\/\/suno\.com\/song\/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(
+      url,
+    ) &&
+    !(
+      url.startsWith(base) &&
+      /^agent\/[a-z]{1,48}$/.test(url.slice(base.length))
+    ) &&
+    !(desktop && tools.includes(url))
+  )
     throw Error();
   if (desktop) await invoke("launch", { url });
   else window.open(url, "_blank", "noopener,noreferrer");
 }
 export const defaults = {
+  mode: "Full" as "Full" | "Compact",
+  layout: {
+    Full: { clock: true, providers: true, studios: true, crew: true },
+    Compact: { clock: false, providers: true, studios: true, crew: true },
+  },
+  custom: {} as Record<string, string>,
+  hiddenTools: [] as string[],
   receipts: {} as Record<string, import("./core").Receipt>,
   fa: false,
   quiet: false,
   pin: false,
   accent: "#42f5c1",
-  motion: "Slide",
+  motion: "Vacuum",
+  blur: 30,
   density: 100,
   opacity: 92,
   services: Object.keys(links),
@@ -98,6 +109,21 @@ export async function load() {
     ![config.services, config.hidden].every(
       (a) => Array.isArray(a) && a.every((s) => Object.hasOwn(links, s)),
     ) ||
+    !Object.values(config.custom).every((value) => {
+      const u = new URL(value);
+      return (
+        u.protocol === "https:" &&
+        !u.username &&
+        !u.password &&
+        !u.hash &&
+        !u.search &&
+        !u.port
+      );
+    }) ||
+    !["Compact", "Full"].includes(config.mode) ||
+    !config.layout.Full ||
+    !config.layout.Compact ||
+    !Array.isArray(config.hiddenTools) ||
     typeof config.accent !== "string" ||
     !/^#[a-f\d]{6}$/i.test(config.accent)
   )
