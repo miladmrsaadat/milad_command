@@ -134,19 +134,36 @@ export function Usage({
           {fa ? "ثبت دستی" : "Save manual reading"}
         </button>
         {error && <p>Storage unavailable</p>}
+        {history.length > 0 && (
+          <details>
+            <summary>
+              {fa ? "سابقهٔ ثبت دستی" : "Manual history"} · {history.length}
+            </summary>
+            {history.map((v, i) => (
+              <p key={i}>
+                {v.unit} · {v.value} · {new Date(v.at).toLocaleString()}
+              </p>
+            ))}
+          </details>
+        )}
       </form>
     </>
   );
 }
 export function Apps({ fa }: { fa: boolean }) {
+  const [catalog, registered] = useState<string[]>();
+  const [scanning, working] = useState(false);
   const [apps, set] = useState<string[][]>(),
     [error, fail] = useState(false),
     [q, filter] = useState("");
   function run(id?: string) {
     fail(false);
+    if (scanning) return;
+    working(true);
     invoke<string[][]>("installed", { id })
       .then(set)
-      .catch(() => fail(true));
+      .catch(() => fail(true))
+      .finally(() => working(false));
   }
   return (
     <>
@@ -156,9 +173,42 @@ export function Apps({ fa }: { fa: boolean }) {
         placeholder={fa ? "نام برنامه" : "Application name"}
         onChange={(e) => filter(e.target.value)}
       />
-      <button className="primary" disabled={!desktop} onClick={() => run()}>
+      <button
+        className="primary"
+        disabled={!desktop || scanning}
+        onClick={() => run()}
+      >
         {fa ? "بررسی منوی شروع" : "Scan Start menu"}
       </button>
+      {scanning && <small>{fa ? "در حال بررسی…" : "Checking…"}</small>}
+      {desktop && (
+        <details>
+          <summary>
+            {fa ? "نرم‌افزارهای ثبت‌شده" : "Registered applications"}
+          </summary>
+          <small>
+            {fa
+              ? "فقط نام برنامه‌ها · بدون دسترسی به حذف"
+              : "Read-only names · Launch from Start entries"}
+          </small>
+          <button
+            className="item"
+            onClick={() =>
+              invoke<string[]>("registered_apps")
+                .then(registered)
+                .catch(() => fail(true))
+            }
+          >
+            {fa ? "خواندن فهرست" : "Read registry names"}
+          </button>
+          {catalog && <small>{catalog.length}</small>}
+          {catalog
+            ?.filter((name) => name.toLowerCase().includes(q.toLowerCase()))
+            .map((name) => (
+              <p key={name}>{name}</p>
+            ))}
+        </details>
+      )}
       {!desktop ? (
         <p>{fa ? "نیازمند نسخهٔ ویندوز" : "Windows app required"}</p>
       ) : error ? (
@@ -195,10 +245,29 @@ export function Markets({ fa }: { fa: boolean }) {
       return {};
     }
   });
-  const [toman, unit] = useState(false),
+  const [toman, unit] = useState(() => {
+      try {
+        return localStorage.getItem("toman") === "1";
+      } catch {
+        return false;
+      }
+    }),
     [failed, fail] = useState(""),
     [busy, wait] = useState(false);
-  const [interval, minutes] = useState(15);
+  const [interval, minutes] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem("stale-min"));
+      return [5, 15, 60, 1440].includes(n) ? n : 15;
+    } catch {
+      return 15;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("toman", toman ? "1" : "0");
+      localStorage.setItem("stale-min", String(interval));
+    } catch {}
+  }, [interval, toman]);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000);

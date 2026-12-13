@@ -75,6 +75,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             qa::qa_event,
+            dock::bind_shortcut,
             flight::flight_capture,
             flight::flight_begin,
             flight::flight_finish,
@@ -82,6 +83,7 @@ fn main() {
             windows::float_panel,
             windows::remember_panel,
             apps::installed,
+            apps::registered_apps,
             load,
             save,
             launch,

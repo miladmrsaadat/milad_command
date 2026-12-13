@@ -126,14 +126,16 @@ pub async fn flight_begin(
 ) -> Result<[i32; 6], ()> {
     child(&window)?;
     let pos = window.outer_position().map_err(|_| ())?;
-    let size = window.outer_size().map_err(|_| ())?;
+    // set_size takes client dimensions, not the invisible Windows resize border.
+    let size = window.inner_size().map_err(|_| ())?;
+    let content = window.inner_position().map_err(|_| ())?;
     let [ax, ay] = anchor;
     let x = pos.x.min(ax.saturating_sub(28));
     let y = pos.y.min(ay.saturating_sub(28));
-    let w = (pos.x + size.width as i32)
+    let w = (content.x + size.width as i32)
         .max(ax.saturating_add(28))
         .saturating_sub(x);
-    let h = (pos.y + size.height as i32)
+    let h = (content.y + size.height as i32)
         .max(ay.saturating_add(28))
         .saturating_sub(y);
     if w > 6000 || h > 4500 || w < 1 || h < 1 || w * h > 11_000_000 {
@@ -167,8 +169,8 @@ pub async fn flight_begin(
     window.show().map_err(|_| ())?;
     let origin = window.inner_position().map_err(|_| ())?;
     Ok([
-        pos.x - origin.x,
-        pos.y - origin.y,
+        content.x - origin.x,
+        content.y - origin.y,
         size.width as i32,
         size.height as i32,
         ax - origin.x,

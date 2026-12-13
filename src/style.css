@@ -1322,3 +1322,122 @@ nav.glass {
   width: calc(32px * var(--card));
   height: calc(32px * var(--card));
 }
+.wave {
+  width: 100%;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 0;
+  cursor: crosshair;
+}
+.wave i {
+  flex: 1;
+  border-radius: 3px;
+}
+.player .row {
+  margin: 0;
+}
+.player .row button {
+  padding: 6px;
+}
+.player .row > svg,
+.player .row button {
+  flex: none;
+}
+.track > span {
+  flex: 1;
+}
+.track button {
+  padding: 6px;
+}
+.track .active {
+  color: var(--a);
+}
+.player {
+  box-shadow:
+    0 18px 44px #0009,
+    inset 0 1px 1px #fff5;
+  background: linear-gradient(140deg, #183131f7, #071311fa);
+  bottom: 9px;
+}
+.backups[open] > * {
+  margin: 6px 0;
+}
+aside > .stack {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .player {
+    bottom: 75px;
+  }
+}
+@media (min-width: 951px) and (max-width: 1030px) {
+  main.native.paired:not(.detached) {
+    width: calc(100vw - 18px);
+    gap: 10px;
+  }
+  main.native.paired .board {
+    visibility: visible;
+    pointer-events: auto;
+    width: calc(100% - 436px);
+  }
+  main.native.paired aside {
+    position: static;
+    width: 348px;
+    box-shadow: inset 0 1px 2px #ffffff30 !important;
+  }
+  main.native .board header button {
+    padding: 5px;
+  }
+  main.native .board .providers,
+  main.native .board .crew {
+    gap: 5px;
+  }
+}
+.track.item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.track > span {
+  font-weight: 550;
+  line-height: 1.5;
+}
+.track > span small {
+  display: block;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track button:first-child {
+  color: var(--a);
+  border-radius: 50%;
+  background: var(--lit);
+}
+.track button {
+  flex: none;
+}
+@media (max-width: 450px) {
+  .track button {
+    padding: 4px;
+  }
+  .track > span {
+    font-size: 12px;
+  }
+}
+.shelf .row button {
+  padding: 6px;
+}
+.folders-preview .person {
+  min-height: 70px;
+}
+.layout-row {
+  cursor: grab;
+}
+@media (min-width: 1031px) {
+  .board .moduleSlot > .clockCard {
+    flex-shrink: 0;
+  }
+}

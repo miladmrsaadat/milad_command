@@ -14,10 +14,14 @@ portal = (
     Path(sys.argv[1]) if len(sys.argv) > 1 else base.parent / "Portal" / "multi-file"
 )
 web = base.parent / "dist"
+native = os.getenv("MC_NATIVE")=="1"
+exe = base.parent / "Windows" / "milad-command.exe"
+if native and not exe.is_file():
+    sys.exit("Missing portable app. Extract the full Windows kit before starting.")
 if not (portal / "index.html").is_file() or not (web / "index.html").is_file():
     sys.exit("Missing portal or widget build. See README.md.")
 with ExitStack() as closer:
-    for args, url in [
+    services = [
         ([str(base / "serve.py"), str(portal)], "http://127.0.0.1:8765/"),
         (
             [
@@ -31,7 +35,8 @@ with ExitStack() as closer:
             ],
             "http://127.0.0.1:4173/",
         ),
-    ]:
+    ]
+    for args, url in (services[:1] if native else services):
         proc = subprocess.Popen([sys.executable, *args])
         closer.callback(proc.terminate)
         for _ in range(50):
@@ -53,7 +58,10 @@ with ExitStack() as closer:
             sys.exit("Port already in use.")
     if not os.getenv("MC_NO_BROWSER"):
         webbrowser.open("http://127.0.0.1:8765/#/inbox")
-        webbrowser.open("http://127.0.0.1:4173/")
+        if native:
+            subprocess.Popen([str(exe)], cwd=exe.parent)
+        else:
+            webbrowser.open("http://127.0.0.1:4173/")
     print("Keep this terminal open. Ctrl+C to stop.", flush=True)
     try:
         while True:

@@ -1,6 +1,15 @@
 import { ImportSuno, type Index } from "./Suno";
-import { useEffect, useState } from "react";
-import { Music2, Heart, ListMusic, Play, Trash2, X } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import {
+  SkipBack,
+  SkipForward,
+  Music2,
+  Heart,
+  ListMusic,
+  Play,
+  Trash2,
+  X,
+} from "lucide-react";
 type Track = {
   id: string;
   title: string;
@@ -34,10 +43,23 @@ export function useLibrary() {
   const [tracks, setTracks] = useState<Track[]>([]),
     [playing, choose] = useState<Track>(),
     [error, fail] = useState(false);
+  const [resume, resumable] = useState<string>();
+  useEffect(() => {
+    try {
+      resumable(localStorage.getItem("last-track") || undefined);
+    } catch {}
+  }, []);
   async function refresh(item?: Track, remove = false) {
     try {
       setTracks(await library(item, remove));
       if (remove && item?.id === playing?.id) choose(undefined);
+      if (remove && item) {
+        localStorage.removeItem("at:" + item.id);
+        if (item.id === resume) {
+          localStorage.removeItem("last-track");
+          resumable(undefined);
+        }
+      }
       fail(false);
     } catch {
       fail(true);
@@ -49,7 +71,7 @@ export function useLibrary() {
     window.addEventListener("focus", reload);
     return () => window.removeEventListener("focus", reload);
   }, []);
-  return { data, setIndex, tracks, playing, choose, refresh, error };
+  return { data, setIndex, tracks, playing, choose, refresh, error, resume };
 }
 type AudioState = ReturnType<typeof useLibrary>;
 export function Archive({ lib, fa }: { lib: AudioState; fa: boolean }) {
@@ -70,6 +92,15 @@ export function Archive({ lib, fa }: { lib: AudioState; fa: boolean }) {
             : "Account disconnected · Local files"}
         </small>
       </div>
+      {!lib.playing &&
+        lib.tracks
+          .filter((t) => t.id === lib.resume)
+          .map((t) => (
+            <button className="item" key={t.id} onClick={() => lib.choose(t)}>
+              <Play />
+              {fa ? "ادامهٔ پخش" : "Resume"} · <bdi>{t.title}</bdi>
+            </button>
+          ))}
       <ImportSuno fa={fa} data={lib.data} set={lib.setIndex} />
       <div className="tabs">
         {(fa
@@ -165,10 +196,57 @@ export function Archive({ lib, fa }: { lib: AudioState; fa: boolean }) {
   );
 }
 export function Mini({ lib }: { lib: AudioState }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [peaks, wave] = useState<number[]>([]);
+  const [progress, tick] = useState(0);
+  const songs = lib.playing?.list
+    ? lib.tracks.filter((t) => t.list)
+    : lib.tracks;
+  const at = songs.findIndex((t) => t.id === lib.playing?.id);
+  const step = (i: number) => {
+    if (songs[at + i]) lib.choose(songs[at + i]);
+  };
+  useEffect(() => {
+    tick(0);
+    wave([]);
+    const clip = lib.playing;
+    if (
+      !clip ||
+      clip.file.size > 16 * 1024 * 1024 ||
+      typeof OfflineAudioContext === "undefined"
+    )
+      return;
+    let stopped = false;
+    async function analyze(file: File) {
+      const ctx = new OfflineAudioContext(1, 1, 8000);
+      const data = await ctx.decodeAudioData(await file.arrayBuffer());
+      if (stopped || !data.length) return;
+      const samples = data.getChannelData(0);
+      const peaks = Array.from({ length: 84 }, (_, i) => {
+        let max = 0;
+        for (
+          let j = Math.floor((i * samples.length) / 84);
+          j < ((i + 1) * samples.length) / 84;
+          j++
+        )
+          max = Math.max(Math.abs(samples[j]), max);
+        return Math.min(1, max);
+      });
+      wave(peaks);
+    }
+    void analyze(clip.file).catch(() => {});
+    return () => {
+      stopped = true;
+    };
+  }, [lib.playing]);
+
   const [url, set] = useState(""),
     [error, fail] = useState(false);
   useEffect(() => {
     if (!lib.playing) return;
+    try {
+      localStorage.setItem("last-track", lib.playing.id);
+    } catch {}
     const u = URL.createObjectURL(lib.playing.file);
     set(u);
     fail(false);
@@ -180,12 +258,70 @@ export function Mini({ lib }: { lib: AudioState }) {
       <div className="row">
         <Music2 />
         <span>{lib.playing.title}</span>
+        <button
+          aria-label="Previous track"
+          disabled={at <= 0}
+          onClick={() => step(-1)}
+        >
+          <SkipBack />
+        </button>
+        <button
+          aria-label="Next track"
+          disabled={at < 0 || at + 1 >= songs.length}
+          onClick={() => step(1)}
+        >
+          <SkipForward />
+        </button>
         <button aria-label="Close player" onClick={() => lib.choose(undefined)}>
           <X />
         </button>
       </div>
       {error && <small>Unavailable · پخش ممکن نیست</small>}
+      {!!peaks.length && (
+        <button
+          className="wave"
+          dir="ltr"
+          aria-label="Seek waveform"
+          onClick={(e) => {
+            const player = audio.current,
+              r = e.currentTarget.getBoundingClientRect();
+            if (player && Number.isFinite(player.duration))
+              player.currentTime =
+                player.duration *
+                Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+          }}
+        >
+          {peaks.map((peak, i) => (
+            <i
+              key={i}
+              style={{
+                height: Math.max(2, peak * 35),
+                background: i / 84 <= progress ? "var(--a)" : "#7fada7",
+              }}
+            />
+          ))}
+        </button>
+      )}
       <audio
+        ref={audio}
+        onLoadedMetadata={(e) => {
+          try {
+            const player = e.currentTarget,
+              n = Number(localStorage.getItem("at:" + lib.playing?.id));
+            if (n > 0 && n < player.duration - 0.5) player.currentTime = n;
+          } catch {}
+        }}
+        onTimeUpdate={(e) => {
+          const a = e.currentTarget;
+          if (!lib.playing || !a.duration) return;
+          tick(a.currentTime / a.duration);
+          try {
+            localStorage.setItem(
+              "at:" + lib.playing.id,
+              String(a.ended ? 0 : a.currentTime),
+            );
+          } catch {}
+        }}
         key={url}
         src={url}
         autoPlay

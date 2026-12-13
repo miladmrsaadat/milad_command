@@ -28,6 +28,7 @@ export async function verifyWindows() {
     step = 1;
     nav("Installed apps");
     await wait(650);
+    const catalog = invoke<string[]>("registered_apps").catch(() => []);
     hit("aside .primary");
     for (let i = 0; i < 100 && !document.querySelector("aside .app-list"); i++)
       await wait(180);
@@ -35,6 +36,7 @@ export async function verifyWindows() {
       "scan",
       document.querySelectorAll("aside .app-list .item").length,
     );
+    await record("registry", (await catalog).length);
     await wait(800);
     step = 2;
     await detach("Music archive");
@@ -53,6 +55,7 @@ export async function verifyWindows() {
     nav("Dashboard");
     await wait(1600);
     await record("restored");
+    await wait(6000);
     await record("done");
   } catch {
     await record("failed", step);

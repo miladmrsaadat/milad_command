@@ -16,18 +16,7 @@ fn toggle(app: &AppHandle) {
     }
 }
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let shortcut = app
-        .global_shortcut()
-        .on_shortcut("ctrl+alt+m", |app, _, event| {
-            if event.state() == ShortcutState::Pressed {
-                toggle(app)
-            }
-        });
-    let label = if shortcut.is_ok() {
-        "نمایش / پنهان کردن    Ctrl+Alt+M"
-    } else {
-        "نمایش / پنهان کردن"
-    };
+    let label = "نمایش / پنهان کردن";
     let show = MenuItem::with_id(app, "toggle", label, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "خروج", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -41,5 +30,29 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         })
         .build(app)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn bind_shortcut(window: tauri::WebviewWindow, key: String) -> Result<(), ()> {
+    if window.label() != "main"
+        || !["ctrl+alt+m", "ctrl+alt+k", "ctrl+shift+m", "off"].contains(&key.as_str())
+    {
+        return Err(());
+    }
+    let keys = window.app_handle().global_shortcut();
+    if key != "off" && !keys.is_registered(key.as_str()) {
+        keys.on_shortcut(key.as_str(), |app, _, event| {
+            if event.state() == ShortcutState::Pressed {
+                toggle(app)
+            }
+        })
+        .map_err(|_| ())?;
+    }
+    for old in ["ctrl+alt+m", "ctrl+alt+k", "ctrl+shift+m"] {
+        if old != key && keys.is_registered(old) {
+            keys.unregister(old).map_err(|_| ())?
+        }
+    }
     Ok(())
 }

@@ -4,7 +4,7 @@ OutFile "../evidence/Milad-Command-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Milad Command"
 RequestExecutionLevel user
 Icon "../src-tauri/icons/icon.ico"
-SetCompressor /SOLID lzma
+SetCompressor zlib
 !define Release "../src-tauri/target/x86_64-pc-windows-gnu/release"
 !define Registry "Software\Microsoft\Windows\CurrentVersion\Uninstall\MiladCommand"
 Page instfiles

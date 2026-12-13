@@ -1,3 +1,4 @@
+import { Backup } from "./Backup";
 import { Layouts } from "./Layouts";
 import { verifying, verifyWindows } from "./verifyWindows";
 import { SunoRows } from "./Suno";
@@ -138,6 +139,8 @@ const words: Record<string, string> = {
   "No pending drafts": "صف خالی است",
   "Saved on this device. Nothing will be sent.":
     "روی این دستگاه ذخیره می‌شود. چیزی ارسال نخواهد شد.",
+  "Hide in tray": "پنهان کردن در سینی ویندوز",
+  "Shortcut unavailable": "میانبر در دسترس نیست",
   Close: "بستن",
   Pin: "سنجاق",
   Collapse: "جمع کردن",
@@ -205,7 +208,8 @@ const icon = (name: string) =>
     } as Record<string, LucideIcon>
   )[name] ||
   ChartNoAxesColumn;
-const url = (name: string) => links[name as keyof typeof links];
+const url = (name: string) =>
+  Object.hasOwn(links, name) ? links[name as keyof typeof links] : "";
 import Shelf from "./Shelf";
 import { Avatar, Stage, Sara } from "./Media";
 function Mark({ name }: { name: string }) {
@@ -381,6 +385,32 @@ function App() {
     [problem, problemSet] = useState("");
   const agents = snapshot ? snapshot.agents : offlineAgents;
   const session = useRef("");
+  const bus = useRef<BroadcastChannel | null>(null);
+  const latest = useRef(snapshot);
+  latest.current = snapshot;
+  useEffect(() => {
+    if (!desktop || !ready || !globalThis.BroadcastChannel) return;
+    const ch = new BroadcastChannel("milad-command-desktop-1");
+    bus.current = ch;
+    ch.onmessage = ({ data }) => {
+      if (!detached && data.kind === "request")
+        ch.postMessage({ kind: "snapshot", snapshot: latest.current });
+      if (detached && !session.current && data.kind === "snapshot")
+        snapshotSet(data.snapshot);
+      if (data.kind === "outbox")
+        load()
+          .then(({ queue }) => setQ(queue))
+          .catch(failure);
+    };
+    if (detached) ch.postMessage({ kind: "request" });
+    return () => {
+      ch.close();
+      bus.current = null;
+    };
+  }, [ready]);
+  useEffect(() => {
+    if (!detached) bus.current?.postMessage({ kind: "snapshot", snapshot });
+  }, [snapshot]);
   const pending = queue.filter((x) => !p.receipts[x.operationId]);
   const local = (en: string, fa: string) => (p.fa ? fa : en);
   async function retry(item?: Draft) {
@@ -454,6 +484,33 @@ function App() {
         .setAlwaysOnTop(p.pin)
         .catch(() => notify("Launch failed"));
   }, [p.fa, p.pin, ready]);
+  useEffect(() => {
+    if (ready && desktop && !detached)
+      invoke("bind_shortcut", { key: p.shortcut }).catch(() =>
+        notify("Shortcut unavailable"),
+      );
+  }, [ready]);
+  const hoverTimer = useRef(0);
+  useEffect(
+    () => () => clearTimeout(hoverTimer.current),
+    [p.pin, p.autoHide, p.peek, d.title, d.body],
+  );
+  function hover(enter: boolean) {
+    clearTimeout(hoverTimer.current);
+    if (detached || !desktop || p.pin) return;
+    if (enter && !expanded && p.peek)
+      hoverTimer.current = window.setTimeout(() => expand(true), 450);
+    if (
+      !enter &&
+      expanded &&
+      p.autoHide &&
+      !d.title &&
+      !d.body &&
+      !review &&
+      !syncing
+    )
+      hoverTimer.current = window.setTimeout(() => expand(false), 1400);
+  }
   const visible = expanded && !!panel;
   useEffect(() => {
     if (!desktop || !ready || detached) return;
@@ -577,6 +634,7 @@ function App() {
     lock(true);
     try {
       await save(d);
+      bus.current?.postMessage({ kind: "outbox" });
       setQ((old) => [d, ...old.filter((x) => x.operationId !== d.operationId)]);
       setD(initial());
       preview(false);
@@ -696,6 +754,16 @@ function App() {
           </small>
           <h2>{d.title}</h2>
           <p>{d.body}</p>
+          {[d.body, d.destination, d.priority, d.agentId, d.projectId, d.dueAt]
+            .filter(Boolean)
+            .join(" · ").length > 1000 && (
+            <small role="alert">
+              {local(
+                "Over the portal limit of 1,000 characters. Save locally or shorten it before sending.",
+                "بیش از سقف هزار نویسهٔ پورتال است. محلی ذخیره کنید یا پیش از ارسال کوتاه کنید.",
+              )}
+            </small>
+          )}
           <p>
             {t(d.destination)} · {who(d.agentId)}
           </p>
@@ -816,6 +884,9 @@ function App() {
             : t("Bridge unavailable")}
         </small>
         {problem && <p role="alert">{problem}</p>}
+        {syncing && (
+          <small role="status">{local("Syncing…", "در حال همگام‌سازی…")}</small>
+        )}
         {!snapshot ? (
           <form
             className="pair"
@@ -839,6 +910,13 @@ function App() {
               {local("Connect", "اتصال")}
             </button>
           </form>
+        ) : detached && !session.current ? (
+          <button
+            className="item"
+            onClick={() => bus.current?.postMessage({ kind: "request" })}
+          >
+            {local("Read from dock", "دریافت از داک")}
+          </button>
         ) : (
           <div className="pair">
             <button disabled={syncing} onClick={() => sync()}>
@@ -1032,6 +1110,49 @@ function App() {
                 ))}
               </select>,
             )}
+            {desktop && !detached && (
+              <>
+                {field(
+                  local("Global shortcut", "میانبر سراسری"),
+                  <select
+                    value={p.shortcut}
+                    onChange={(e) => {
+                      const key = e.target.value;
+                      invoke("bind_shortcut", { key })
+                        .then(() => settings({ shortcut: key }))
+                        .catch(() => notify("Shortcut unavailable"));
+                    }}
+                  >
+                    {["ctrl+alt+m", "ctrl+alt+k", "ctrl+shift+m", "off"].map(
+                      (k) => (
+                        <option value={k} key={k}>
+                          {k.toUpperCase()}
+                        </option>
+                      ),
+                    )}
+                  </select>,
+                )}
+                {field(
+                  local(
+                    "Collapse when pointer leaves",
+                    "جمع شدن با خروج نشانگر",
+                  ),
+                  <input
+                    type="checkbox"
+                    checked={p.autoHide}
+                    onChange={() => settings({ autoHide: !p.autoHide })}
+                  />,
+                )}
+                {field(
+                  local("Open on hover", "باز شدن با مکث نشانگر"),
+                  <input
+                    type="checkbox"
+                    checked={p.peek}
+                    onChange={() => settings({ peek: !p.peek })}
+                  />,
+                )}
+              </>
+            )}
             {field(
               "Reduced motion",
               <input
@@ -1047,6 +1168,7 @@ function App() {
           <div className="stack">
             {connect()}
             {open(local("Portal inbox", "صندوق پورتال"), base + "inbox")}
+            <Backup queue={queue} fa={p.fa} refresh={setQ} />
             <small>
               {t("Pending")} {pending.length}
             </small>
@@ -1062,6 +1184,18 @@ function App() {
                   {t(x.destination)} · {who(x.agentId)}
                 </small>
                 {x.projectId} {x.dueAt}
+                {!p.receipts[x.operationId] && (
+                  <button
+                    className="item"
+                    onClick={() => {
+                      setD({ ...x, operationId: crypto.randomUUID() });
+                      preview(false);
+                      show("Quick capture");
+                    }}
+                  >
+                    {local("Edit a copy", "ویرایش نسخهٔ جدید")}
+                  </button>
+                )}
                 {p.receipts[x.operationId] ? (
                   <small>
                     <Check />
@@ -1069,7 +1203,8 @@ function App() {
                     {p.receipts[x.operationId].revision.slice(0, 8)}
                   </small>
                 ) : (
-                  snapshot && (
+                  snapshot &&
+                  session.current && (
                     <button
                       className="primary"
                       disabled={syncing}
@@ -1515,6 +1650,9 @@ function App() {
         p.motion,
         p.quiet ? "quiet" : "",
       ].join(" ")}
+      onPointerEnter={() => hover(true)}
+      onPointerLeave={() => hover(false)}
+      onPointerDown={() => clearTimeout(hoverTimer.current)}
       dir={p.fa ? "rtl" : "ltr"}
       style={
         {
@@ -1552,7 +1690,8 @@ function App() {
             >
               <Sara quiet={p.quiet || idle} />
             </button>
-            {desktop && action("Close", X, () => getCurrentWindow().close())}
+            {desktop &&
+              action("Hide in tray", X, () => getCurrentWindow().hide())}
           </nav>
           <div className="board glass" inert={!expanded}>
             <header data-tauri-drag-region>

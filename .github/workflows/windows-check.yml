@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verify Windows environment and portable archive
@@ -28,9 +28,27 @@ jobs:
           $zip='packages/Milad-Command-Portable.zip'
           if ((Get-FileHash $zip).Hash -ne ((Get-Content packages/portable.sha256) -split ' ')[0]) { throw 'Archive mismatch' }
           Expand-Archive $zip Windows
+      - name: Check per-user installation and binary identity
+        run: |
+          $installer=Start-Process -FilePath ./packages/Milad-Command-Setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw 'Install failed' }
+          $app=Join-Path $env:LOCALAPPDATA 'Programs/Milad Command'
+          foreach ($item in @('milad-command.exe','WebView2Loader.dll','OFL-estedad.txt')) {
+            if ((Get-FileHash (Join-Path $app $item)).Hash -ne (Get-FileHash (Join-Path './Windows' $item)).Hash) {throw 'Payload differs'}
+          }
+          Write-Output 'PASS installed binaries and portable archive match'
       - name: Exercise Windows panels and installed apps
         run: ./tests/windows.ps1 -Executable ./Windows/milad-command.exe
-      - uses: actions/upload-artifact@v4
+      - name: Confirm uninstall preserves unrelated files
+        if: always()
+        run: |
+          $app=Join-Path $env:LOCALAPPDATA 'Programs/Milad Command'
+          Set-Content (Join-Path $app 'user-data-test.txt') 'test'
+          Start-Process -FilePath (Join-Path $app 'Uninstall.exe') -ArgumentList '/S' -Wait
+          Start-Sleep 3
+          if ((Test-Path (Join-Path $app 'milad-command.exe')) -or !(Test-Path (Join-Path $app 'user-data-test.txt'))) { throw 'Uninstall verification failed' }
+          Write-Output 'PASS scoped uninstall'
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: Windows-Results

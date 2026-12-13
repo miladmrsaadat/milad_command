@@ -169,6 +169,7 @@ pub fn remember_panel(window: WebviewWindow, pin: bool) -> Result<(), ()> {
             .map_err(|_| ())?;
     }
     window.set_always_on_top(pin).map_err(|_| ())?;
+    let size = window.inner_size().map_err(|_| ())?;
     storage(&window)?
         .execute(
             "INSERT OR REPLACE INTO geometry VALUES(?,?,?,?,?,?)",
