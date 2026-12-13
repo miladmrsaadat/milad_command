@@ -1,0 +1,34 @@
+Windows Server 2025 x64, hosted GitHub Actions runner
+https://github.com/miladmrsaadat/milad_command/actions/runs/49072253498
+Binaries at commit 33f730830438f58cad3ae40275201c5018d81d7f
+PASS scoped NSIS install, binary hash comparison, portable launch, scoped uninstall, preserved unrelated file
+PASS actual Start menu scan and registry inventory. Counts can overlap.
+PASS both windows restored at exact positions and dimensions. No motion fallback.
+Windows requested reduced motion. Verification mode explicitly exercised animation.
+Open and close values are estimated WebView2 animation callbacks per second, not GPU measurements.
+Video uses timestamped samples of a clean runner desktop. Playback cadence is limited by screenshot capture.
+RSS includes shared pages counted per process. Host plus 8 WebView2 descendants in the final interval.
+Last 4.81 s with both windows open, 0.33% CPU of one core, mean summed RSS 713.0 MiB.
+Peak sampled sum RSS 736.9 MiB. Final host-only RSS 47.8 MiB.
+No physical multi-monitor, high DPI, Windows 10/11, GPU or sleep/resume conclusions from this test.
+
+ready 1 visible=0
+reduced 1 visible=0
+scan 138 visible=0
+registry 60 visible=0
+panels 1 visible=2 module-Full-Dashboard@598,1:418x690 module-Full-Music-archive@8,1:418x690
+received 1 visible=2
+capture 418 visible=2
+canvas 418 visible=2
+close 64 visible=2
+received 0 visible=1
+canvas 418 visible=2
+open 65 visible=2
+received 1 visible=2
+capture 418 visible=2
+canvas 418 visible=2
+received 1 visible=2
+reverse 1 visible=2
+open 64 visible=2
+restored 1 visible=2 module-Full-Dashboard@598,1:418x690 module-Full-Music-archive@8,1:418x690
+done 1 visible=2

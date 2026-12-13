@@ -1,8 +1,8 @@
-# Read-only capability report • 0.3.0
+# Read-only capability report • 0.4.0
 
 | Product | Working source and metric | Unavailable or unverified |
 |---|---|---|
-| Suno | Official session connector account_usage and paginated library_list succeeded. Separate remaining creation and download credits, plan and renewal in optional imported file. Local audio tested. | Desktop OAuth, continuous sync, protected audio playback, token expiry and remote library mutations disabled. |
+| Suno | Official session connector account_usage and paginated library_list succeeded. Separate remaining creation and download credits, plan and renewal in optional imported file. Local playback, waveform decoding, queue and resume tested. The personal index is a dated snapshot. | Desktop OAuth, continuous sync, protected audio playback, token expiry and remote library mutations disabled. |
 | ChatGPT | Manual subscription records | Plan ceilings and rolling reset windows |
 | Codex | Manual records | Supported quota telemetry and credit windows |
 | Work | Manual records | Product and tenant identity |

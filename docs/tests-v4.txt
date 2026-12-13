@@ -1,0 +1,107 @@
+Milad Command 0.4.0 / release candidate tests
+
+> milad-command@0.4.0 test
+> node --test tests/*.test.ts
+
+✔ distinct operation IDs and required fields (3.518365ms)
+✔ receipt needs matching operation and revision (0.152338ms)
+✔ launcher requires exact URL match (0.081101ms)
+✔ reorder cannot inject new sites (0.486129ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.453897
+running 2 tests
+test bounds::restores_within_work_area ... ok
+test store::durable_outbox ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests command_storage_tests
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+final4-audit
+PASS multiple panels, toggle, compact persistence, manual Suno units, local audio playback and player persistence
+Errors []
+
+final4-feeds
+Fixture BTC/USD displayed
+Fixture USDT/USD unavailable
+Fixture USD/IRR unavailable
+PASS request cap
+
+final4-images
+PASS mock file and folder handles, actual image inputs, aspect ratio, masks, persistence, SVG rejection, shortcut removal
+
+final4-integration
+PASS pairing, authenticated snapshot and widget to real portal inbox in disposable profile
+PASS portal roles, portrait references and route detection
+PASS auth denial, durable replay, changed content 409 and ten roster IDs
+PASS offline PWA restart and RTL
+
+final4-performance
+Linux headless Chromium 156.0.8078.79 1366x840 full mode, default motion, browser process group
+Idle 5.03s 1.8% of one core 593.6 MiB PSS 7/7 processes measured
+Ten Vacuum toggles 4.57s 117.3% of one core 611.6 MiB PSS 7/7 processes measured
+rAF 137 intervals, median 33.3 ms, p95 33.4 ms
+{
+  funnel: true,
+  delta: 0.0016100011042848794,
+  rate: -1,
+  playState: 'running'
+}
+PASS 3D funnel, endpoint within 1 CSS pixel and in-flight reversal
+
+final4-private-index
+PASS private index validation, pagination, balances, recent songs, session isolation and zero external requests
+
+final4-smoke
+PASS rapid toggles, Escape, dock, studio task routing
+PASS offline double-submit and persistence after reload
+PASS search, reduced motion, RTL settings persistence, calendar
+PASS mobile viewport and corrupted storage fails closed
+PASS no page exceptions or external requests
+PASS denied IndexedDB access fails closed
+
+final4-standalone
+PASS single-file HTML images, local draft reload and no network
+
+final4-workspace
+PASS rename, cover, section order, workspace restoration and independent modes
+PASS local backup, restore, duplicate skip, conflict rejection, copy to edit
+PASS actual decoded waveform and local playback resume after reload
+
+release4-live
+Public HTTPS BTC/USD displayed
+Public HTTPS USDT/USD displayed
+Public HTTPS USD/IRR displayed
+PASS request cap
+
+launch4
+PASS extracted kit launcher (services only, Linux) mode 0
+PASS extracted kit launcher (services only, Linux) mode 1
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+1208b3f6be866a4bf0ae4d33c25389e14b079ee4fb2a76eabdaf97d7fd85b12c  packages/Milad-Command-Portable.zip
+52880aa8bc9c61fdc065cf0b270b332c33976630f0fd4da12c0fb4d6ea773b7e  packages/Milad-Command-Setup.exe
+a088f53d91d1b5faebcc760282980b79c88121d58bc760936d50c45771616fd8  packages/Milad-Command-test.apk
+9e4766e4ca46331725ee8787f96de0244af5d9c20131b6b04fccabc04530c857  evidence/Milad-Command.html
+
+Windows Server 2025, Edge and native WebView2
+https://github.com/miladmrsaadat/milad_command/actions/runs/49072826719
+Widget test commit 519cbbcb495797ce8f89bcbe6ebe2808767a61db
+Portal 5fbb09ff3801ac406e06293a040ddc73ef7da162
+PASS desktop launcher and embedded Python
+PASS portal session opened in Edge
+PASS delivery receipt rendered in WebView2
+PASS native SQLite outbox, WebView2 snapshot, acknowledged inbox delivery to pinned portal in Edge
+PASS persisted after portal reload
+The launcher ran with browser auto-open disabled. The test opened the actual portable executable and Edge separately. Windows UI Automation operated the native controls. The test profile was disposable.
