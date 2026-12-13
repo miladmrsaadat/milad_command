@@ -20,7 +20,7 @@ Section
   CreateShortCut "$SMPROGRAMS\Milad Command.lnk" "$INSTDIR\milad-command.exe"
   CreateShortCut "$DESKTOP\Milad Command.lnk" "$INSTDIR\milad-command.exe"
   WriteRegStr HKCU "${Registry}" "DisplayName" "Milad Command"
-  WriteRegStr HKCU "${Registry}" "DisplayVersion" "0.3.0"
+  WriteRegStr HKCU "${Registry}" "DisplayVersion" "0.4.0"
   WriteRegStr HKCU "${Registry}" "DisplayIcon" "$INSTDIR\milad-command.exe"
   WriteRegStr HKCU "${Registry}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

@@ -4,10 +4,15 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 fn database(app: &AppHandle) -> Result<Connection, ()> {
-    let dir = app.path().app_local_data_dir().map_err(|_| ())?;
+    let dir = if qa::enabled() {
+        std::env::temp_dir().join(format!("milad-qa-{}", std::process::id()))
+    } else {
+        app.path().app_local_data_dir().map_err(|_| ())?
+    };
     std::fs::create_dir_all(&dir).map_err(|_| ())?;
     store::open(&dir)
 }
+mod qa;
 mod store;
 #[tauri::command]
 fn load(app: AppHandle) -> Result<(Vec<String>, Option<String>), ()> {
@@ -61,6 +66,7 @@ fn launch(app: AppHandle, url: String) -> Result<(), ()> {
 }
 mod apps;
 mod dock;
+mod flight;
 mod windows;
 fn main() {
     tauri::Builder::default()
@@ -68,6 +74,10 @@ fn main() {
         .setup(dock::setup)
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            qa::qa_event,
+            flight::flight_capture,
+            flight::flight_begin,
+            flight::flight_finish,
             custom_url,
             windows::float_panel,
             windows::remember_panel,

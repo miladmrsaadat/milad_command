@@ -14,6 +14,7 @@ pub async fn float_panel(
     module: String,
     profile: String,
     create: bool,
+    anchor: Option<[f64; 2]>,
 ) -> Result<bool, String> {
     if window.label() != "main"
         || !["Compact", "Full"].contains(&profile.as_str())
@@ -37,7 +38,18 @@ pub async fn float_panel(
     let app = window.app_handle();
     let label = format!("module-{}-{}", profile, module.replace(" ", "-"));
     if let Some(w) = app.get_webview_window(&label) {
-        if w.is_visible().unwrap_or(false) && !create {
+        if let Some([x, y]) = anchor.filter(|_| !create) {
+            let origin = window.inner_position().map_err(|_| "anchor")?;
+            let scale = window.scale_factor().unwrap_or(1.);
+            let area = window.inner_size().map_err(|_| "size")?;
+            let x = origin.x + (x * scale).clamp(0., area.width as f64) as i32;
+            let y = origin.y + (y * scale).clamp(0., area.height as f64) as i32;
+            let shown = w.is_visible().unwrap_or(true);
+            w.eval(format!(
+                "window.dispatchEvent(new CustomEvent('milad-flight',{{detail:[{x},{y},{shown}]}}))"
+            ))
+            .map_err(|_| "toggle")?;
+        } else if w.is_visible().unwrap_or(false) && !create {
             w.hide().map_err(|_| "hide")?;
         } else {
             w.show().map_err(|_| "show")?;
@@ -123,6 +135,9 @@ pub async fn float_panel(
 }
 #[tauri::command]
 pub fn remember_panel(window: WebviewWindow, pin: bool) -> Result<(), ()> {
+    if crate::flight::active(&window) {
+        return Ok(());
+    }
     if !window.label().starts_with("module-") {
         return Err(());
     }

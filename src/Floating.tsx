@@ -24,6 +24,37 @@ export const detachable = [
   "Windows tools",
   "Sara",
 ];
+function funnel(dx: number, dy: number, width: number) {
+  return Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40,
+      s = t * t * (3 - 2 * t),
+      pull = Math.sin(Math.PI * s);
+    const x = dx * s,
+      y = dy * s;
+    const sx = 1 - s + 0.04 * s,
+      sy = (1 - s) * (1 - 0.55 * pull) + 0.04 * s;
+    const curve = (-Math.sign(dx) * pull * 0.98) / width;
+    // Project the leading edge into a narrower funnel before the trailing edge follows.
+    return {
+      offset: t,
+      visibility: "visible",
+      opacity: 1 - s ** 5,
+      transformOrigin: "50% 50%",
+      transform:
+        "translate3d(" +
+        x +
+        "px," +
+        y +
+        "px,0) matrix3d(" +
+        sx +
+        ",0,0," +
+        curve +
+        ",0," +
+        sy +
+        ",0,0,0,0,1,0,0,0,0,1)",
+    };
+  });
+}
 export function useVacuum(
   ready: boolean,
   open: boolean,
@@ -70,35 +101,7 @@ export function useVacuum(
     if (!rect.width || !rect.height) return;
     const dx = a.left + a.width / 2 - rect.left - rect.width / 2,
       dy = a.top + a.height / 2 - rect.top - rect.height / 2;
-    const frames = Array.from({ length: 41 }, (_, i) => {
-      const t = i / 40,
-        s = t * t * (3 - 2 * t),
-        pull = Math.sin(Math.PI * s);
-      const x = dx * s,
-        y = dy * s;
-      const sx = 1 - s + 0.04 * s,
-        sy = (1 - s) * (1 - 0.55 * pull) + 0.04 * s;
-      const curve = (-Math.sign(dx) * pull * 0.98) / rect.width;
-      // Project the leading edge into a narrower funnel before the trailing edge follows.
-      return {
-        offset: t,
-        visibility: "visible",
-        opacity: 1 - s ** 5,
-        transformOrigin: "50% 50%",
-        transform:
-          "translate3d(" +
-          x +
-          "px," +
-          y +
-          "px,0) matrix3d(" +
-          sx +
-          ",0,0," +
-          curve +
-          ",0," +
-          sy +
-          ",0,0,0,0,1,0,0,0,0,1)",
-      };
-    });
+    const frames = funnel(dx, dy, rect.width);
     const anim = panel.animate(frames, { duration: 385, fill: "both" });
     flight.current = anim;
     if (open) {
@@ -129,6 +132,7 @@ export function Float({
 }) {
   const key = "window-v1-" + profile + "-" + name;
   const el = useRef<HTMLDivElement>(null);
+  useEffect(() => (detached ? nativeFlight() : undefined), []);
   const [locked, lock] = useState(() => {
     try {
       return localStorage.getItem("lock-" + key) === "1";
@@ -272,4 +276,134 @@ export function Float({
       </div>
     </div>
   );
+}
+
+// The transparent child spans only its saved rectangle and the dock target.
+// The WebView bitmap is transient. Desk pixels are never requested.
+function nativeFlight() {
+  let surface: HTMLImageElement | undefined, animation: Animation | undefined;
+  let busy = false,
+    goal = true,
+    seq = 0,
+    closing = false,
+    pending: CustomEvent | undefined;
+  const reset = () => {
+    animation?.cancel();
+    animation = undefined;
+    surface?.remove();
+    document.body.classList.remove("flying");
+    busy = false;
+  };
+  const recover = () => {
+    seq++;
+    reset();
+    surface = undefined;
+    goal = true;
+    closing = false;
+  };
+  async function settle(id: number) {
+    if (id !== seq || closing) return;
+    closing = true;
+    try {
+      await invoke("flight_finish", { id, show: goal });
+    } finally {
+      reset();
+      if (goal) surface = undefined;
+      closing = false;
+      if (pending) {
+        const req = pending;
+        pending = undefined;
+        void begin(
+          new CustomEvent("milad-flight", {
+            detail: [req.detail[0], req.detail[1], goal],
+          }),
+        );
+      }
+    }
+  }
+  async function begin(event: Event) {
+    const e = event as CustomEvent<[number, number, boolean]>;
+    if (closing) {
+      pending = pending ? undefined : e;
+      return;
+    }
+    const [x, y, shown] = e.detail;
+    if (busy) {
+      goal = !goal;
+      if (animation) {
+        animation.reverse();
+        void invoke("qa_event", { name: "reverse", value: 1 }).catch(() => {});
+      }
+      return;
+    }
+    busy = true;
+    goal = !shown;
+    const id = ++seq;
+    try {
+      if (shown) {
+        const data = await invoke<string>("flight_capture");
+        surface = new Image();
+        surface.className = "flight-surface";
+        surface.src = "data:image/png;base64," + data;
+        await surface.decode();
+      }
+      if (!surface || goal === shown || !surface.animate)
+        return await settle(id);
+      document.body.classList.add("flying");
+      const [left, top, width, height, ax, ay] = await invoke<number[]>(
+        "flight_begin",
+        { anchor: [x, y], id },
+      );
+      if (id !== seq) return;
+      if (goal === shown) return await settle(id);
+      const ratio = window.devicePixelRatio || 1;
+      const px = (n: number) => n / ratio + "px";
+      Object.assign(surface.style, {
+        left: px(left),
+        top: px(top),
+        width: px(width),
+        height: px(height),
+      });
+      document.body.append(surface);
+      animation = surface.animate(
+        funnel(
+          (ax - left - width / 2) / ratio,
+          (ay - top - height / 2) / ratio,
+          width / ratio,
+        ),
+        { duration: 480, fill: "both" },
+      );
+      if (goal) {
+        animation.currentTime = 480;
+        animation.reverse();
+      }
+      const start = performance.now();
+      let count = 0;
+      const frame = () => {
+        if (animation && id === seq) {
+          count++;
+          requestAnimationFrame(frame);
+        }
+      };
+      requestAnimationFrame(frame);
+      animation.onfinish = () => {
+        void invoke("qa_event", {
+          name: goal ? "open" : "close",
+          value: Math.round(
+            (1000 * count) / Math.max(performance.now() - start, 1),
+          ),
+        }).catch(() => {});
+        void settle(id);
+      };
+    } catch {
+      void settle(id);
+    }
+  }
+  window.addEventListener("milad-flight", begin);
+  window.addEventListener("milad-recover", recover);
+  return () => {
+    window.removeEventListener("milad-flight", begin);
+    window.removeEventListener("milad-recover", recover);
+    recover();
+  };
 }

@@ -1263,3 +1263,15 @@ nav.glass {
     transform: none;
   }
 }
+.flying #root {
+  visibility: hidden;
+}
+.flight-surface {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  transform-origin: center;
+  will-change: transform, opacity;
+  max-width: none;
+  max-height: none;
+}

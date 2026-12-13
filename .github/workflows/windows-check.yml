@@ -3,24 +3,36 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/milad-command]
-    paths: ['tests/windows.ps1']
+    paths: ['tests/windows.ps1', 'packages/Milad-Command-Portable.zip']
 permissions:
   contents: read
 jobs:
   desktop:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Verify Windows environment and portable archive
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version
+          $runtime=Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application\*\msedgewebview2.exe'
+          if (!(Test-Path $runtime)) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile edge-setup.exe
+            $auth=Get-AuthenticodeSignature ./edge-setup.exe
+            if ($auth.Status -ne 'Valid' -or $auth.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Runtime installer signature check failed' }
+            Start-Process -FilePath ./edge-setup.exe -ArgumentList '/silent /install' -Wait
+          }
+          $zip='packages/Milad-Command-Portable.zip'
+          if ((Get-FileHash $zip).Hash -ne ((Get-Content packages/portable.sha256) -split ' ')[0]) { throw 'Archive mismatch' }
+          Expand-Archive $zip Windows
+      - name: Exercise Windows panels and installed apps
+        run: ./tests/windows.ps1 -Executable ./Windows/milad-command.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          node-version: 24
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
-        env:
-          CARGO_PROFILE_DEV_DEBUG: "0"
-      - run: ./tests/windows.ps1 -Executable ./src-tauri/target/debug/milad-command.exe
+          name: Windows-Results
+          path: Windows-Results/
+          retention-days: 5

@@ -1,3 +1,4 @@
+import { verifyWindows } from "./verifyWindows";
 import { SunoRows } from "./Suno";
 import { Float, detached, detachable, useVacuum } from "./Floating";
 import { Archive, Mini, useLibrary } from "./Library";
@@ -327,6 +328,9 @@ function App() {
     [selected, select] = useState(""),
     [busy, lock] = useState(false);
   const lib = useLibrary();
+  useEffect(() => {
+    if (ready && desktop && !detached) void verifyWindows();
+  }, [ready]);
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     let timer = 0;
@@ -494,7 +498,18 @@ function App() {
       return;
     }
     if (desktop && !detached && detachable.includes(name)) {
-      invoke("float_panel", { module: name, profile, create: false })
+      const button = document
+        .querySelector<HTMLElement>(
+          'nav [data-anchor="' + CSS.escape(name) + '"]',
+        )
+        ?.getBoundingClientRect();
+      const anchor =
+        button &&
+        vacuum &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? [button.x + button.width / 2, button.y + button.height / 2]
+          : null;
+      invoke("float_panel", { module: name, profile, create: false, anchor })
         .then((exists) => {
           if (!exists) show(expanded && name === panel ? "" : name);
         })
