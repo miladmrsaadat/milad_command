@@ -1,0 +1,34 @@
+name: Native widget and Milad Portal
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/milad-command]
+    paths: ['tests/native-portal.mjs', '.github/workflows/portal-windows.yml', 'bridge/**', 'Start-Desktop.cmd', 'packages/Milad-Command-Portable.zip']
+permissions:
+  contents: read
+jobs:
+  local-pairing:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: miladmrsaadat/milad-portal
+          ref: 5fbb09ff3801ac406e06293a040ddc73ef7da162
+          sparse-checkout: multi-file
+          path: Portal
+          persist-credentials: false
+      - name: Assemble isolated desktop kit
+        run: |
+          Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile python.zip
+          if ((Get-FileHash python.zip).Hash -ne '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964') { throw 'Python runtime mismatch' }
+          Expand-Archive python.zip Runtime
+          Expand-Archive packages/Milad-Command-Portable.zip Windows
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          npm run build
+      - name: Test native WebView2 to portal inbox with disposable profiles
+        run: node tests/native-portal.mjs
