@@ -31,11 +31,44 @@ export async function launch(url: string) {
   if (desktop) await invoke("launch", { url });
   else window.open(url, "_blank", "noopener,noreferrer");
 }
+export const sections = [
+  "clock",
+  "providers",
+  "studios",
+  "crew",
+  "folders",
+  "windows",
+] as const;
+export type Section = (typeof sections)[number];
+type Preset = {
+  title: string;
+  mode: "Full" | "Compact";
+  layout: Record<Section, boolean>;
+  order: Section[];
+  cardSize: number;
+};
 export const defaults = {
+  order: { Full: [...sections], Compact: [...sections] },
+  cardSize: { Full: 100, Compact: 100 },
+  presets: [] as Preset[],
   mode: "Full" as "Full" | "Compact",
   layout: {
-    Full: { clock: true, providers: true, studios: true, crew: true },
-    Compact: { clock: false, providers: true, studios: true, crew: true },
+    Full: {
+      clock: true,
+      providers: true,
+      studios: true,
+      crew: true,
+      folders: false,
+      windows: false,
+    },
+    Compact: {
+      clock: false,
+      providers: true,
+      studios: true,
+      crew: true,
+      folders: false,
+      windows: false,
+    },
   },
   custom: {} as Record<string, string>,
   hiddenTools: [] as string[],
@@ -105,6 +138,30 @@ export async function load() {
   const queue: Draft[] = items.map((x) => JSON.parse(x));
   if (!queue.every(valid)) throw Error();
   const config: Preferences = { ...defaults, ...JSON.parse(prefs || "{}") };
+  for (const mode of ["Compact", "Full"] as const) {
+    config.layout[mode] = { ...defaults.layout[mode], ...config.layout[mode] };
+    const order = config.order[mode];
+    if (
+      !Array.isArray(order) ||
+      order.length !== sections.length ||
+      !sections.every((k) => order.includes(k))
+    )
+      throw Error();
+  }
+  if (
+    !Array.isArray(config.presets) ||
+    !config.presets.every(
+      (p) =>
+        p &&
+        ["Full", "Compact"].includes(p.mode) &&
+        typeof p.title === "string" &&
+        p.layout &&
+        Array.isArray(p.order) &&
+        p.order.length === sections.length &&
+        sections.every((k) => p.order.includes(k)),
+    )
+  )
+    throw Error();
   if (
     ![config.services, config.hidden].every(
       (a) => Array.isArray(a) && a.every((s) => Object.hasOwn(links, s)),

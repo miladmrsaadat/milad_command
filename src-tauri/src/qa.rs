@@ -10,7 +10,8 @@ pub fn qa_event(window: WebviewWindow, name: String, value: u32) -> Result<bool,
         return Ok(false);
     }
     if ![
-        "ready", "scan", "panels", "open", "close", "reverse", "restored", "done", "failed",
+        "received", "capture", "canvas", "fallback", "reduced", "ready", "scan", "panels", "open",
+        "close", "reverse", "restored", "done", "failed",
     ]
     .contains(&name.as_str())
     {

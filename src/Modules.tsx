@@ -166,13 +166,17 @@ export function Apps({ fa }: { fa: boolean }) {
       ) : (
         apps && <small>{apps.length}</small>
       )}
-      {apps
-        ?.filter(([name]) => name.toLowerCase().includes(q.toLowerCase()))
-        .map(([name, id]) => (
-          <button className="item" key={id} onClick={() => run(id)}>
-            {name}
-          </button>
-        ))}
+      {apps && (
+        <div className="app-list">
+          {apps
+            ?.filter(([name]) => name.toLowerCase().includes(q.toLowerCase()))
+            .map(([name, id]) => (
+              <button className="item" key={id} onClick={() => run(id)}>
+                {name}
+              </button>
+            ))}
+        </div>
+      )}
     </>
   );
 }

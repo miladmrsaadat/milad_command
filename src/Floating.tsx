@@ -328,6 +328,9 @@ function nativeFlight() {
       return;
     }
     const [x, y, shown] = e.detail;
+    void invoke("qa_event", { name: "received", value: Number(shown) }).catch(
+      () => {},
+    );
     if (busy) {
       goal = !goal;
       if (animation) {
@@ -346,6 +349,10 @@ function nativeFlight() {
         surface.className = "flight-surface";
         surface.src = "data:image/png;base64," + data;
         await surface.decode();
+        void invoke("qa_event", {
+          name: "capture",
+          value: surface.naturalWidth,
+        }).catch(() => {});
       }
       if (!surface || goal === shown || !surface.animate)
         return await settle(id);
@@ -365,6 +372,7 @@ function nativeFlight() {
         height: px(height),
       });
       document.body.append(surface);
+      void invoke("qa_event", { name: "canvas", value: width }).catch(() => {});
       animation = surface.animate(
         funnel(
           (ax - left - width / 2) / ratio,
@@ -396,6 +404,10 @@ function nativeFlight() {
         void settle(id);
       };
     } catch {
+      void invoke("qa_event", {
+        name: "fallback",
+        value: Number(!!surface),
+      }).catch(() => {});
       void settle(id);
     }
   }

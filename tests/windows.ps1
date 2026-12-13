@@ -9,6 +9,12 @@ if ($record) {
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   $bounds=[Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $back=[Windows.Forms.Form]::new()
+  $back.FormBorderStyle='None'
+  $back.BackColor=[Drawing.Color]::FromArgb(10,34,35)
+  $back.Bounds=$bounds
+  $back.Show()
+  [Windows.Forms.Application]::DoEvents()
   $bitmap=[Drawing.Bitmap]::new($bounds.Width,$bounds.Height)
   $graphics=[Drawing.Graphics]::FromImage($bitmap)
 }
@@ -24,6 +30,7 @@ try {
     $state=if(Test-Path $log){Get-Content $log -Raw -ErrorAction SilentlyContinue}else{''}
     if ($state -match 'done|failed') { break }
     if ($record -and $state -match 'scan' -and $frame -lt 260) {
+      [Windows.Forms.Application]::DoEvents()
       $graphics.CopyFromScreen($bounds.Left,$bounds.Top,0,0,$bounds.Size)
       $bitmap.Save((Join-Path $proof ('frame-{0:D4}.jpg' -f $frame)),[Drawing.Imaging.ImageFormat]::Jpeg)
       $frame++
@@ -41,6 +48,6 @@ try {
   }
   Write-Output 'PASS native desktop checks'
 } finally {
-  if ($record) {$graphics.Dispose();$bitmap.Dispose()}
+  if ($record) {$graphics.Dispose();$bitmap.Dispose();$back.Dispose()}
   if (!$process.HasExited) {Stop-Process -Id $process.Id}
 }

@@ -1,4 +1,5 @@
-import { verifyWindows } from "./verifyWindows";
+import { Layouts } from "./Layouts";
+import { verifying, verifyWindows } from "./verifyWindows";
 import { SunoRows } from "./Suno";
 import { Float, detached, detachable, useVacuum } from "./Floating";
 import { Archive, Mini, useLibrary } from "./Library";
@@ -472,7 +473,10 @@ function App() {
   function detach(name: string) {
     if (desktop)
       invoke("float_panel", { module: name, profile, create: true })
-        .then(() => show(""))
+        .then(() => {
+          show("");
+          if (screen.availWidth < 1480) expand(false);
+        })
         .catch(() => notify("Launch failed"));
     else {
       floats((old) => [...new Set([...old, name])]);
@@ -506,7 +510,7 @@ function App() {
       const anchor =
         button &&
         vacuum &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
+        (verifying || !matchMedia("(prefers-reduced-motion: reduce)").matches)
           ? [button.x + button.width / 2, button.y + button.height / 2]
           : null;
       invoke("float_panel", { module: name, profile, create: false, anchor })
@@ -937,40 +941,7 @@ function App() {
           </>
         );
       case "Layouts":
-        return (
-          <>
-            <h3>{t(profile)}</h3>
-            {(["clock", "providers", "studios", "crew"] as const).map(
-              (id, i) => (
-                <button
-                  key={id}
-                  className="item"
-                  onClick={() =>
-                    settings({
-                      layout: {
-                        ...p.layout,
-                        [profile]: { ...layout, [id]: !layout[id] },
-                      },
-                    })
-                  }
-                >
-                  {t(
-                    ["Calendar", "AI tools", "Workspaces", "Portal agents"][i],
-                  )}
-                  {layout[id] ? <Eye /> : <EyeOff />}
-                </button>
-              ),
-            )}
-            <button
-              className="primary"
-              onClick={() =>
-                settings({ mode: profile === "Full" ? "Compact" : "Full" })
-              }
-            >
-              {t(profile === "Full" ? "Compact" : "Full")}
-            </button>
-          </>
-        );
+        return <Layouts config={p} save={settings} t={t} />;
       case "Settings":
         return (
           <div className="stack">
@@ -1547,6 +1518,7 @@ function App() {
       dir={p.fa ? "rtl" : "ltr"}
       style={
         {
+          "--card": p.cardSize[profile] / 100,
           "--a": p.accent,
           "--blur": p.blur + "px",
           "--alpha": p.opacity / 100,
@@ -1607,51 +1579,81 @@ function App() {
                 action("Pin", Pin, () => settings({ pin: !p.pin }), p.pin)}
               {action("Collapse", Minus, () => expand(false))}
             </header>
-            {layout.clock && (
-              <div className="clockCard">
-                <Time config={p} open={() => toggle("Calendar")} />
-                <button
-                  className="saraHero"
-                  aria-label={local("Open Sara", "نمایش سارا")}
-                  onClick={() => toggle("Sara")}
-                >
-                  <Sara quiet={p.quiet || idle} />
-                  <span>{t("Sara")} ♡</span>
-                </button>
-              </div>
-            )}
-            {layout.providers &&
-              group(
-                "AI tools",
-                Layers,
-                <div className="providers">
-                  {p.services
-                    .filter((n) => !p.hidden.includes(n))
-                    .slice(0, 6)
-                    .map(provider)}
-                  {p.hidden.length === p.services.length && (
-                    <button onClick={() => show("AI tools")}>
-                      {t("Manage")}
-                    </button>
-                  )}
-                </div>,
-              )}
-            {layout.studios &&
-              group(
-                "Workspaces",
-                Command,
-                <div className="studios">{destinations.map(studio)}</div>,
-                false,
-              )}
-            {layout.crew &&
-              group(
-                "Portal agents",
-                Users,
-                <div className="crew">
-                  {agents.slice(0, 6).map((a) => agent(a.id))}
-                </div>,
-                true,
-              )}
+            {p.order[profile]
+              .filter((id) => layout[id])
+              .map((id) => (
+                <div className="moduleSlot" key={id} data-section={id}>
+                  {(() => {
+                    switch (id) {
+                      case "clock":
+                        return (
+                          <div className="clockCard">
+                            <Time config={p} open={() => toggle("Calendar")} />
+                            <button
+                              className="saraHero"
+                              aria-label={local("Open Sara", "نمایش سارا")}
+                              onClick={() => toggle("Sara")}
+                            >
+                              <Sara quiet={p.quiet || idle} />
+                              <span>{t("Sara")} ♡</span>
+                            </button>
+                          </div>
+                        );
+                      case "providers":
+                        return group(
+                          "AI tools",
+                          Layers,
+                          <div className="providers">
+                            {p.services
+                              .filter((n) => !p.hidden.includes(n))
+                              .slice(0, 6)
+                              .map(provider)}
+                            {p.hidden.length === p.services.length && (
+                              <button onClick={() => show("AI tools")}>
+                                {t("Manage")}
+                              </button>
+                            )}
+                          </div>,
+                        );
+                      case "studios":
+                        return group(
+                          "Workspaces",
+                          Command,
+                          <div className="studios">
+                            {destinations.map(studio)}
+                          </div>,
+                          false,
+                        );
+                      case "crew":
+                        return group(
+                          "Portal agents",
+                          Users,
+                          <div className="crew">
+                            {agents.slice(0, 6).map((a) => agent(a.id))}
+                          </div>,
+                          true,
+                        );
+
+                      case "folders":
+                        return group(
+                          "Folders",
+                          FolderOpen,
+                          <Shelf fa={p.fa} compact />,
+                        );
+                      case "windows":
+                        return group(
+                          "Windows tools",
+                          Monitor,
+                          <div className="quickTools">
+                            {tools
+                              .filter((n) => !p.hiddenTools.includes(n))
+                              .map((k) => open(k, k))}
+                          </div>,
+                        );
+                    }
+                  })()}
+                </div>
+              ))}
             <footer>
               <small>
                 <CloudOff />

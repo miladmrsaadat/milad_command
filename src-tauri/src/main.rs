@@ -115,6 +115,14 @@ fn fit(window: tauri::WebviewWindow, expanded: bool, paired: bool) -> Result<(),
     let h = if expanded { 760. } else { 652. };
     let (x, width) = bounds::clamp(area.position.x, area.size.width, pos.x, (w * scale) as u32);
     let (y, height) = bounds::clamp(area.position.y, area.size.height, pos.y, (h * scale) as u32);
+    let x = if !expanded
+        && area.size.width < (1480. * scale) as u32
+        && window.app_handle().webview_windows().len() > 1
+    {
+        area.position.x + (area.size.width.saturating_sub(width) / 2) as i32
+    } else {
+        x
+    };
     window
         .set_size(tauri::PhysicalSize::new(width, height))
         .map_err(|_| ())?;

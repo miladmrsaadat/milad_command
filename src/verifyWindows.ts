@@ -2,8 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const record = (name: string, value = 1) =>
   invoke<boolean>("qa_event", { name, value });
+export let verifying = false;
 export async function verifyWindows() {
   if (!(await record("ready"))) return;
+  verifying = true;
+  await record(
+    "reduced",
+    Number(matchMedia("(prefers-reduced-motion: reduce)").matches),
+  );
   let step = 0;
   try {
     const hit = (selector: string) => {
@@ -22,10 +28,14 @@ export async function verifyWindows() {
     step = 1;
     nav("Installed apps");
     await wait(650);
-    const apps = await invoke<string[][]>("installed", { id: null }).catch(
-      () => [],
+    hit("aside .primary");
+    for (let i = 0; i < 100 && !document.querySelector("aside .app-list"); i++)
+      await wait(180);
+    await record(
+      "scan",
+      document.querySelectorAll("aside .app-list .item").length,
     );
-    await record("scan", apps.length);
+    await wait(800);
     step = 2;
     await detach("Music archive");
     step = 3;
