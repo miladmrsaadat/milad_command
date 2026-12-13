@@ -1,0 +1,26 @@
+name: Windows desktop verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/milad-command]
+    paths: ['tests/windows.ps1']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+      - run: ./tests/windows.ps1 -Executable ./src-tauri/target/debug/milad-command.exe
