@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/milad-command]
-    paths: ['tests/native-portal.mjs', '.github/workflows/portal-windows.yml', 'bridge/**', 'Start-Desktop.cmd', 'packages/Milad-Command-Portable.zip']
+    paths: ['tests/native-portal.mjs', 'tests/portal-ui.ps1', '.github/workflows/portal-windows.yml', 'bridge/**', 'Start-Desktop.cmd', 'packages/Milad-Command-Portable.zip']
 permissions:
   contents: read
 jobs:
