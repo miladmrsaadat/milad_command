@@ -23,6 +23,13 @@ jobs:
           persist-credentials: false
       - name: Assemble isolated desktop kit
         run: |
+          $runtime=Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application\*\msedgewebview2.exe'
+          if (!(Test-Path $runtime)) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile edge-setup.exe
+            $auth=Get-AuthenticodeSignature ./edge-setup.exe
+            if ($auth.Status -ne 'Valid' -or $auth.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Runtime installer signature check failed' }
+            Start-Process -FilePath ./edge-setup.exe -ArgumentList '/silent /install' -Wait
+          }
           Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile python.zip
           if ((Get-FileHash python.zip).Hash -ne '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964') { throw 'Python runtime mismatch' }
           Expand-Archive python.zip Runtime
